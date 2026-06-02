@@ -1,11 +1,12 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
-import { supabase } from "../lib/supabase";
+import { useState, useEffect, useMemo } from "react";
+import api from "../lib/axios";
 import { rupiah } from "../config";
 import { useAuth } from "../context/AuthContext";
-import { fetchPengaturan } from "../services/productService";
+import { fetchPengaturan, fetchCabangList } from "../services/productService";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import AlertModal from "../components/AlertModal";
+import CustomDropdown from "../components/CustomDropdown";
 
 // ── Preset options ───────────────────────────────────
 const PRESETS = [
@@ -30,7 +31,7 @@ function formatCompactNumber(value) {
 
 function StatCard({ icon, label, value, color, sub }) {
   return (
-    <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
+    <div className="bg-surface-container-lowest p-gutter rounded-lg shadow-sm border border-outline-variant/20">
       <span className={`material-symbols-outlined text-3xl ${color} mb-xs block opacity-70`}>{icon}</span>
       <p className="text-headline-md md:text-display-total-mobile text-on-surface font-bold break-words">{value}</p>
       <p className="text-label-sm md:text-label-md text-on-surface-variant">{label}</p>
@@ -68,14 +69,18 @@ export default function LaporanKeuntunganPage() {
   useEffect(() => {
     async function loadCabang() {
       if (isAdmin) {
-        const { data } = await supabase.from("cabang").select("*").order("nama");
+        const data = await fetchCabangList();
         if (data) setCabangList(data);
       }
     }
     async function loadKasir() {
       if (isAdmin) {
-        const { data } = await supabase.from("kasir").select("id, nama_lengkap, username, cabang_id, cabang:cabang_id(nama)").order("nama_lengkap");
-        if (data) setKasirList(data);
+        try {
+          const res = await api.get('/kasir');
+          if (res.data) setKasirList(res.data);
+        } catch (e) {
+          console.error(e);
+        }
       }
     }
     async function loadPengaturanGlobal() {
@@ -111,34 +116,35 @@ export default function LaporanKeuntunganPage() {
       setLoading(true);
       setError(null);
 
-      // Hanya select kolom yang diperlukan
-      let query = supabase
-        .from("transaksi")
-        .select("id, items, nama_barang, qty, total_harga, created_at, nama_kasir, cabang_id")
-        .order("created_at", { ascending: false });
+      try {
+        const params = new URLSearchParams();
+        params.append("limit", "10000");
 
-      if (rentang === "custom") {
-        const from = new Date(customFrom);
-        const to = new Date(customTo); to.setHours(23, 59, 59, 999);
-        query = query.gte("created_at", from.toISOString()).lte("created_at", to.toISOString());
-      } else {
-        const since = new Date(); since.setDate(since.getDate() - parseInt(rentang));
-        query = query.gte("created_at", since.toISOString());
+        if (rentang === "custom") {
+          const from = new Date(customFrom);
+          const to = new Date(customTo); to.setHours(23, 59, 59, 999);
+          params.append("from", from.toISOString());
+          params.append("to", to.toISOString());
+        } else {
+          const since = new Date(); since.setDate(since.getDate() - parseInt(rentang));
+          params.append("from", since.toISOString());
+        }
+
+        if (!isAdmin && kasir?.cabang_id) {
+          params.append("cabang_id", kasir.cabang_id);
+        } else if (isAdmin && filterCabang) {
+          params.append("cabang_id", filterCabang);
+        }
+
+        if (isAdmin && filterKasir) {
+          params.append("nama_kasir", filterKasir);
+        }
+
+        const response = await api.get(`/transactions?${params.toString()}`);
+        setTransaksi(response.data || []);
+      } catch (err) {
+        setError(err.response?.data?.message || err.message);
       }
-
-      if (!isAdmin && kasir?.cabang_id) {
-        query = query.eq("cabang_id", kasir.cabang_id);
-      } else if (isAdmin && filterCabang) {
-        query = query.eq("cabang_id", filterCabang);
-      }
-
-      if (isAdmin && filterKasir) {
-        query = query.eq("nama_kasir", filterKasir);
-      }
-
-      const { data, error } = await query;
-      if (error) setError(error.message);
-      else setTransaksi(data || []);
       setLoading(false);
       setCustomApplied(false);
     }
@@ -149,13 +155,17 @@ export default function LaporanKeuntunganPage() {
   const [produkMap, setProdukMap] = useState({});
   useEffect(() => {
     async function loadProduk() {
-      const { data } = await supabase.from("barang").select("nama_barang, harga, modal");
-      if (data) {
-        const map = {};
-        data.forEach(p => {
-          map[p.nama_barang] = { harga: p.harga, modal: p.modal || 0 };
-        });
-        setProdukMap(map);
+      try {
+        const { data } = await api.get('/products?limit=10000');
+        if (data && data.data) {
+          const map = {};
+          data.data.forEach(p => {
+            map[p.nama_barang] = { harga: p.harga, modal: p.modal || 0 };
+          });
+          setProdukMap(map);
+        }
+      } catch (e) {
+        console.error(e);
       }
     }
     loadProduk();
@@ -363,23 +373,31 @@ export default function LaporanKeuntunganPage() {
 
   return (
     <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh]">
-      {/* Header */}
+      {/* Header + Filter */}
       <section className="mb-lg">
-        <h2 className="text-headline-lg text-on-surface mb-xs">Laporan Keuntungan</h2>
-        <div className="bg-secondary-container/20 border-l-4 border-secondary p-md rounded-r-xl mb-md max-w-4xl">
-          <p className="text-body-md sm:text-body-lg text-secondary break-words">
-            Analisis keuntungan kotor berdasarkan selisih harga jual dan modal produk.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden mb-md">
+          {/* Aksen background dekoratif */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+          
+          <div className="relative z-10">
+            <h2 className="text-display-sm text-on-primary font-bold flex items-center gap-3 tracking-tight">
+              <span className="material-symbols-outlined text-on-primary text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>trending_up</span>
+              Laporan Keuntungan
+            </h2>
+            <p className="text-body-lg text-on-primary/80 mt-2 max-w-2xl leading-relaxed">
+              Analisis keuntungan kotor berdasarkan selisih harga jual dan modal produk.
+            </p>
+          </div>
         </div>
 
         {/* Filter Section */}
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/20 shadow-sm p-gutter">
+        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/20 shadow-sm p-gutter">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-sm mb-sm">
             <p className="text-label-sm text-on-surface-variant uppercase tracking-widest">Rentang Waktu</p>
             <button
               onClick={handleDownloadPDF}
               disabled={downloadingPDF || loading || transaksi.length === 0}
-              className="flex items-center gap-xs px-md py-sm bg-secondary text-on-secondary rounded-xl text-label-md hover:opacity-90 active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto justify-center"
+              className="flex items-center gap-xs px-md py-sm bg-secondary text-on-secondary rounded-lg text-label-md hover:opacity-90 active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto justify-center"
             >
               {downloadingPDF ? (
                 <>
@@ -403,7 +421,7 @@ export default function LaporanKeuntunganPage() {
               <button
                 key={p.key}
                 onClick={() => { setRentang(p.key); setCustomApplied(false); }}
-                className={`flex items-center gap-xs px-md py-sm rounded-xl text-label-md transition-all duration-200 border-2 ${
+                className={`flex items-center gap-xs px-md py-sm rounded-lg text-label-md transition-all duration-200 border-2 ${
                   rentang === p.key
                     ? "bg-primary text-on-primary border-primary shadow-md scale-105"
                     : "bg-surface-container text-on-surface-variant border-transparent hover:bg-surface-container-high hover:border-outline-variant/30"
@@ -419,18 +437,14 @@ export default function LaporanKeuntunganPage() {
 
           {/* Filter Cabang */}
           {cabangList.length > 0 && (
-            <div className="mb-sm relative z-10">
+            <div className="mb-sm relative z-[15]">
               <label className="text-label-sm text-on-surface-variant block mb-xs">Filter Cabang</label>
-              <select
+              <CustomDropdown
+                placeholder="Semua Cabang"
+                options={[{ value: "", label: "Semua Cabang" }, ...cabangList.map(c => ({ value: c.id, label: c.nama }))]}
                 value={filterCabang}
-                onChange={(e) => setFilterCabang(e.target.value)}
-                className="h-11 w-full px-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface truncate"
-              >
-                <option value="">Semua Cabang</option>
-                {cabangList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nama}</option>
-                ))}
-              </select>
+                onChange={(val) => setFilterCabang(val)}
+              />
             </div>
           )}
 
@@ -438,20 +452,17 @@ export default function LaporanKeuntunganPage() {
           {kasirList.length > 0 && (
             <div className="mb-sm relative z-10">
               <label className="text-label-sm text-on-surface-variant block mb-xs">Filter Kasir</label>
-              <select
+              <CustomDropdown
+                placeholder="Semua Kasir"
+                options={[
+                  { value: "", label: "Semua Kasir" },
+                  ...kasirList
+                    .filter(k => !filterCabang || k.cabang_id === filterCabang)
+                    .map(k => ({ value: k.nama_lengkap, label: `${k.nama_lengkap} (${k.username})` }))
+                ]}
                 value={filterKasir}
-                onChange={(e) => setFilterKasir(e.target.value)}
-                className="h-11 w-full px-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface truncate"
-              >
-                <option value="">Semua Kasir</option>
-                {kasirList
-                  .filter(k => !filterCabang || k.cabang_id === filterCabang)
-                  .map((k) => (
-                    <option key={k.id} value={k.nama_lengkap}>
-                      {k.nama_lengkap} ({k.username})
-                    </option>
-                  ))}
-              </select>
+                onChange={(val) => setFilterKasir(val)}
+              />
             </div>
           )}
 
@@ -489,7 +500,7 @@ export default function LaporanKeuntunganPage() {
               </div>
               <button
                 onClick={() => setCustomApplied(true)}
-                className="flex items-center gap-xs px-md py-sm bg-primary text-on-primary rounded-xl text-label-md hover:opacity-90 active:scale-95 transition-all shadow-sm"
+                className="flex items-center gap-xs px-md py-sm bg-primary text-on-primary rounded-lg text-label-md hover:opacity-90 active:scale-95 transition-all shadow-sm"
               >
                 <span className="material-symbols-outlined" style={{fontSize:"18px"}}>search</span>
                 Terapkan Filter
@@ -529,7 +540,7 @@ export default function LaporanKeuntunganPage() {
           </div>
 
           {/* Detail per Produk */}
-          <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 overflow-hidden">
+          <div className="bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant/20 overflow-hidden">
             <div className="p-md bg-surface-container border-b border-outline-variant/20 flex items-center justify-between">
               <h3 className="text-headline-md text-on-surface">Detail Keuntungan per Produk</h3>
               <span className="text-label-sm text-on-surface-variant">{hasil.detailProduk.length} produk</span>

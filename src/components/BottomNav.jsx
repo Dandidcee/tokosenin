@@ -197,7 +197,7 @@ export default function BottomNav() {
                   to={item.to}
                   onClick={() => setMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-sm px-md py-md rounded-xl transition-all mb-xs ${
+                    `flex items-center gap-sm px-md py-md rounded-lg transition-all mb-xs ${
                       isActive
                         ? "bg-primary-container text-on-primary-container font-bold"
                         : "text-on-surface hover:bg-surface-container"
@@ -228,7 +228,7 @@ export default function BottomNav() {
       {/* Modal Mulai Shift */}
       {mulaiShiftOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-surface w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+          <div className="bg-surface w-full max-w-md rounded-xl shadow-2xl overflow-hidden">
             <div className="bg-secondary text-on-secondary p-md flex items-center justify-between">
               <div className="flex items-center gap-sm">
                 <span className="material-symbols-outlined text-3xl">play_circle</span>
@@ -245,7 +245,7 @@ export default function BottomNav() {
               <p className="text-body-md text-on-surface mb-md">
                 Apakah Anda siap untuk memulai shift hari ini?
               </p>
-              <div className="bg-surface-container-lowest rounded-xl p-md mb-md border border-outline-variant/20">
+              <div className="bg-surface-container-lowest rounded-lg p-md mb-md border border-outline-variant/20">
                 <div className="flex items-center gap-sm mb-xs">
                   <span className="material-symbols-outlined text-primary">person</span>
                   <p className="text-label-md text-on-surface-variant">Kasir</p>
@@ -264,13 +264,13 @@ export default function BottomNav() {
               <div className="flex gap-sm">
                 <button
                   onClick={() => setMulaiShiftOpen(false)}
-                  className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-xl text-label-md font-bold hover:bg-surface-container transition-all"
+                  className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container transition-all"
                 >
                   Batal
                 </button>
                 <button
                   onClick={handleMulaiShift}
-                  className="flex-1 h-12 bg-secondary text-on-secondary rounded-xl text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all"
+                  className="flex-1 h-12 bg-secondary text-on-secondary rounded-lg text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>check_circle</span>
                   Mulai Shift

@@ -62,7 +62,7 @@ export default function ConfirmModal({
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-surface w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="bg-surface w-full max-w-md rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className={`${config.bgColor} ${config.textColor} p-md flex items-center justify-between`}>
           <div className="flex items-center gap-sm">
@@ -84,7 +84,7 @@ export default function ConfirmModal({
           <div className="flex gap-sm">
             <button
               onClick={onClose}
-              className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-xl text-label-md font-bold hover:bg-surface-container transition-all active:scale-95"
+              className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container transition-all active:scale-95"
             >
               {cancelText}
             </button>
@@ -93,7 +93,7 @@ export default function ConfirmModal({
                 onConfirm();
                 onClose();
               }}
-              className={`flex-1 h-12 ${config.bgColor} ${config.textColor} rounded-xl text-label-md font-bold flex items-center justify-center gap-xs shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95`}
+              className={`flex-1 h-12 ${config.bgColor} ${config.textColor} rounded-lg text-label-md font-bold flex items-center justify-center gap-xs shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95`}
             >
               <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>check</span>
               {confirmText}

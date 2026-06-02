@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { supabase } from "../lib/supabase";
+import api from "../lib/axios";
 import { rupiah } from "../config";
 import { useAuth } from "../context/AuthContext";
+import LoadingDots from "../components/LoadingDots";
 
 export default function NotifikasiPage() {
   const { kasir } = useAuth();
@@ -41,33 +42,22 @@ export default function NotifikasiPage() {
 
     setLoading(true);
     try {
-      let query = supabase
-        .from("transaksi")
-        .select("id, order_number, total_harga, nama_kasir, nama_cabang, created_at")
-        .order("created_at", { ascending: false })
-        .limit(20); // Kurangi dari 50 ke 20
-
-      if (!isAdmin && kasir?.cabang_id) {
-        query = query.eq("cabang_id", kasir.cabang_id);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
+      const { data } = await api.get("/notifikasi");
 
       // Load read status dari localStorage
       const readIds = getReadNotifications();
 
       const notifs = (data || []).map((t) => ({
         id: t.id,
-        type: "transaksi",
-        title: `Transaksi ${t.order_number}`,
-        message: `${t.nama_kasir} melakukan transaksi ${rupiah(t.total_harga)}`,
+        type: t.tipe || "info",
+        title: t.judul,
+        message: t.pesan,
         time: t.created_at,
-        read: readIds.includes(t.id),
-        icon: "receipt_long",
-        color: "text-primary",
-        bgColor: "bg-primary-container/20",
-        cabang: t.nama_cabang,
+        read: t.dibaca || readIds.includes(t.id),
+        icon: t.tipe === "stok" ? "inventory_2" : t.tipe === "transaksi" ? "receipt_long" : t.tipe === "pembayaran" ? "account_balance_wallet" : "notifications",
+        color: t.tipe === "stok" ? "text-error" : t.tipe === "transaksi" ? "text-primary" : t.tipe === "pembayaran" ? "text-secondary" : "text-primary",
+        bgColor: t.tipe === "stok" ? "bg-error/20" : t.tipe === "transaksi" ? "bg-primary-container/20" : t.tipe === "pembayaran" ? "bg-secondary-container/20" : "bg-primary-container/20",
+        cabang: null,
       }));
 
       setNotifications(notifs);
@@ -77,7 +67,7 @@ export default function NotifikasiPage() {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, kasir?.cabang_id, lastLoadTime, getReadNotifications]);
+  }, [lastLoadTime, getReadNotifications]);
 
   useEffect(() => {
     if (kasir) {
@@ -133,38 +123,55 @@ export default function NotifikasiPage() {
 
   return (
     <main className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-margin-page min-h-[100dvh]">
-      {/* Header */}
-      <section className="mb-lg max-w-4xl">
-        <h2 className="text-headline-lg text-on-surface mb-xs">Notifikasi</h2>
-        <div className="bg-primary-container/20 border-l-4 border-primary p-md rounded-r-xl">
-          <p className="text-body-lg text-primary">
-            Pantau aktivitas transaksi dan update terbaru dari sistem.
-          </p>
+      {/* Header Banner */}
+      <section className="mb-lg relative overflow-hidden rounded-xl shadow-md group">
+        <div className="absolute inset-0 bg-gradient-to-r from-primary to-secondary transition-transform duration-700 group-hover:scale-105"></div>
+        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+        <div className="relative p-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-white">
+          <div>
+            <h2 className="text-headline-lg font-bold mb-1 flex items-center gap-3">
+              <span className="material-symbols-outlined text-[36px] animate-pulse">notifications_active</span>
+              Pusat Notifikasi
+            </h2>
+            <p className="text-body-lg text-white/90">Pantau aktivitas transaksi dan pembaruan sistem secara real-time.</p>
+          </div>
         </div>
       </section>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-gutter mb-lg max-w-4xl">
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-primary mb-xs block opacity-70">notifications</span>
-          <p className="text-headline-md text-on-surface font-bold">{notifications.length}</p>
-          <p className="text-label-sm text-on-surface-variant">Total Notifikasi</p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-md mb-lg">
+        <div className="bg-surface-container-lowest p-3 md:p-md rounded-lg md:rounded-xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:border-primary/50 hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 md:gap-4 group">
+          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
+            <span className="material-symbols-outlined text-[24px] md:text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>notifications</span>
+          </div>
+          <div>
+            <p className="text-title-lg md:text-headline-lg font-bold text-on-surface leading-tight">{notifications.length}</p>
+            <p className="text-label-sm md:text-label-md text-on-surface-variant font-medium">Total Notifikasi</p>
+          </div>
         </div>
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-secondary mb-xs block opacity-70">mark_email_unread</span>
-          <p className="text-headline-md text-on-surface font-bold">{notifications.filter((n) => !n.read).length}</p>
-          <p className="text-label-sm text-on-surface-variant">Belum Dibaca</p>
+        <div className="bg-surface-container-lowest p-3 md:p-md rounded-lg md:rounded-xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:border-secondary/50 hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 md:gap-4 group">
+          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-secondary/10 text-secondary flex items-center justify-center group-hover:scale-110 group-hover:bg-secondary group-hover:text-white transition-all duration-300 shrink-0">
+            <span className="material-symbols-outlined text-[24px] md:text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>mark_email_unread</span>
+          </div>
+          <div>
+            <p className="text-title-lg md:text-headline-lg font-bold text-on-surface leading-tight">{notifications.filter((n) => !n.read).length}</p>
+            <p className="text-label-sm md:text-label-md text-on-surface-variant font-medium">Belum Dibaca</p>
+          </div>
         </div>
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20 col-span-2 md:col-span-1">
-          <span className="material-symbols-outlined text-3xl text-tertiary mb-xs block opacity-70">done_all</span>
-          <p className="text-headline-md text-on-surface font-bold">{notifications.filter((n) => n.read).length}</p>
-          <p className="text-label-sm text-on-surface-variant">Sudah Dibaca</p>
+        <div className="bg-surface-container-lowest p-3 md:p-md rounded-lg md:rounded-xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:border-tertiary/50 hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 md:gap-4 group">
+          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-tertiary/10 text-tertiary flex items-center justify-center group-hover:scale-110 group-hover:bg-tertiary group-hover:text-white transition-all duration-300 shrink-0">
+            <span className="material-symbols-outlined text-[24px] md:text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>done_all</span>
+          </div>
+          <div>
+            <p className="text-title-lg md:text-headline-lg font-bold text-on-surface leading-tight">{notifications.filter((n) => n.read).length}</p>
+            <p className="text-label-sm md:text-label-md text-on-surface-variant font-medium">Sudah Dibaca</p>
+          </div>
         </div>
       </div>
 
       {/* Filter & Actions */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-sm mb-md max-w-4xl">
-        <div className="flex flex-wrap gap-sm">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 mb-md">
+        <div className="flex overflow-x-auto scrollbar-hide gap-1 p-1 bg-surface-container-low rounded-lg md:rounded-xl border border-outline-variant/30 shadow-inner w-full md:w-auto">
           {[
             { id: "semua", label: "Semua", icon: "filter_list" },
             { id: "belum", label: "Belum Dibaca", icon: "mark_email_unread" },
@@ -175,10 +182,10 @@ export default function NotifikasiPage() {
               <button
                 key={f.id}
                 onClick={() => setFilter(f.id)}
-                className={`flex items-center gap-xs px-md py-sm rounded-xl text-label-md transition-all duration-200 border-2 ${
+                className={`flex items-center justify-center gap-1.5 md:gap-2 px-3 py-2 md:px-4 md:py-2 rounded-lg md:rounded-lg text-label-sm md:text-label-md font-bold transition-all duration-300 whitespace-nowrap flex-1 md:flex-none ${
                   active
-                    ? "bg-primary text-on-primary border-primary shadow-md scale-105"
-                    : "bg-surface-container-lowest text-on-surface-variant border-transparent hover:bg-surface-container hover:border-outline-variant/30"
+                    ? "bg-primary text-white shadow-md transform md:scale-[1.02]"
+                    : "text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
                 }`}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}>
@@ -192,30 +199,36 @@ export default function NotifikasiPage() {
         {notifications.filter((n) => !n.read).length > 0 && (
           <button
             onClick={markAllAsRead}
-            className="flex items-center gap-xs px-md py-sm bg-secondary text-on-secondary rounded-xl text-label-md hover:opacity-90 transition-all shadow-sm"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 md:px-5 md:py-2.5 bg-secondary text-white rounded-lg text-label-md font-bold hover:shadow-lg hover:bg-secondary/90 hover:-translate-y-0.5 transition-all duration-300 w-full md:w-auto"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>done_all</span>
+            <span className="material-symbols-outlined" style={{ fontSize: "20px", fontVariationSettings: "'FILL' 1" }}>done_all</span>
             Tandai Semua Dibaca
           </button>
         )}
       </div>
 
       {/* Notification List */}
-      <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 overflow-hidden max-w-4xl">
-        <div className="p-md bg-surface-container border-b border-outline-variant/20 flex items-center justify-between">
-          <h3 className="text-headline-md text-on-surface">Daftar Notifikasi</h3>
-          <span className="text-label-sm text-on-surface-variant">{filtered.length} notifikasi</span>
+      <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 overflow-hidden transition-all duration-300 hover:shadow-md">
+        <div className="p-md bg-surface-container/50 border-b border-outline-variant/20 flex items-center justify-between">
+          <h3 className="text-title-md font-bold text-on-surface flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>list_alt</span>
+            Daftar Notifikasi
+          </h3>
+          <span className="text-label-sm font-bold px-3 py-1 bg-surface-container-high rounded-full text-on-surface-variant">{filtered.length} notifikasi</span>
         </div>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-16 text-on-surface-variant opacity-50">
-            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
-            <p className="text-body-md">Memuat notifikasi...</p>
+          <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant">
+            <LoadingDots size="lg" className="text-primary my-4 mx-auto" />
+            <p className="text-label-md font-medium animate-pulse">Memuat notifikasi terbaru...</p>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-on-surface-variant opacity-50">
-            <span className="material-symbols-outlined text-5xl mb-2">notifications_off</span>
-            <p className="text-body-md">Tidak ada notifikasi</p>
+          <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant/70">
+            <div className="w-24 h-24 bg-surface-container rounded-full flex items-center justify-center mb-4">
+              <span className="material-symbols-outlined text-5xl">notifications_off</span>
+            </div>
+            <p className="text-title-md font-bold text-on-surface-variant mb-1">Tidak Ada Notifikasi</p>
+            <p className="text-body-sm">Belum ada notifikasi yang sesuai dengan filter Anda.</p>
           </div>
         ) : (
           <div className="divide-y divide-outline-variant/10">
@@ -223,35 +236,36 @@ export default function NotifikasiPage() {
               <div
                 key={notif.id}
                 onClick={() => !notif.read && markAsRead(notif.id)}
-                className={`p-md hover:bg-surface-container-low transition-colors cursor-pointer ${
-                  !notif.read ? "bg-primary-container/5" : ""
+                className={`p-md transition-all duration-300 cursor-pointer group hover:bg-surface-container-lowest relative overflow-hidden ${
+                  !notif.read ? "bg-primary/5 hover:bg-primary/10" : "bg-transparent"
                 }`}
               >
-                <div className="flex gap-md">
-                  <div className={`w-12 h-12 rounded-full ${notif.bgColor} flex items-center justify-center shrink-0`}>
-                    <span className={`material-symbols-outlined ${notif.color}`} style={{ fontVariationSettings: "'FILL' 1" }}>
+                {!notif.read && (
+                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r-full shadow-[0_0_8px_rgba(15,82,56,0.8)]"></div>
+                )}
+                <div className="flex gap-4">
+                  <div className={`w-14 h-14 rounded-xl ${!notif.read ? 'bg-primary text-white shadow-md' : 'bg-surface-container-high text-on-surface-variant'} flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3`}>
+                    <span className="material-symbols-outlined" style={{ fontSize: "28px", fontVariationSettings: "'FILL' 1" }}>
                       {notif.icon}
                     </span>
                   </div>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 flex flex-col justify-center">
                     <div className="flex items-start justify-between gap-2 mb-1">
                       <h4 className={`text-label-md ${!notif.read ? "font-bold text-on-surface" : "text-on-surface-variant"}`}>
                         {notif.title}
                       </h4>
-                      {!notif.read && (
-                        <span className="w-2 h-2 bg-primary rounded-full shrink-0 mt-1"></span>
-                      )}
                     </div>
-                    <p className="text-body-sm text-on-surface-variant mb-1">{notif.message}</p>
-                    <div className="flex items-center gap-2 text-label-sm text-on-surface-variant">
-                      <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>schedule</span>
-                      <span>{getTimeAgo(notif.time)}</span>
+                    <p className={`text-body-md mb-2 ${!notif.read ? "text-on-surface font-medium" : "text-on-surface-variant"}`}>{notif.message}</p>
+                    <div className="flex items-center gap-3 text-label-sm text-on-surface-variant/80 font-medium">
+                      <div className="flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded-md">
+                        <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>schedule</span>
+                        <span>{getTimeAgo(notif.time)}</span>
+                      </div>
                       {notif.cabang && (
-                        <>
-                          <span>•</span>
+                        <div className="flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded-md">
                           <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>store</span>
-                          <span>{notif.cabang}</span>
-                        </>
+                          <span className="truncate max-w-[120px]">{notif.cabang}</span>
+                        </div>
                       )}
                     </div>
                   </div>

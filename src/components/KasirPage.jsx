@@ -9,14 +9,16 @@ const MOTIVASI = [
   { icon: "local_activity",     text: "Setiap transaksi yang benar membangun kepercayaan toko." },
 ];
 import { rupiah } from "../config";
-import { supabase } from "../lib/supabase";
+import api from "../lib/axios";
 import { saveTransaction, fetchPengaturan, fetchPelangganList } from "../services/productService";
 import useProducts from "../hooks/useProducts";
 import ReceiptModal from "./ReceiptModal";
 import SuccessModal from "./SuccessModal";
 import MobileCartModal from "./MobileCartModal";
 import MidtransPaymentModal from "./MidtransPaymentModal";
+import BarcodeScannerModal from "./BarcodeScannerModal";
 import { useAuth } from "../context/AuthContext";
+import LoadingDots from "../components/LoadingDots";
 
 const QUICK_AMOUNTS = [20000, 50000, 100000];
 const inputCls = "h-12 w-full rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-md px-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all text-on-surface placeholder:text-outline";
@@ -50,8 +52,12 @@ export default function KasirPage() {
   const [adminKasirId, setAdminKasirId] = useState("");
   const [cabangList, setCabangList] = useState([]);
   const [kasirList, setKasirList] = useState([]);
+  const [adminCabangOpen, setAdminCabangOpen] = useState(false);
+  const [adminKasirOpen, setAdminKasirOpen] = useState(false);
+  const cabangDropdownRef = useRef(null);
+  const kasirDropdownRef = useRef(null);
   
-  const { products, loading, error } = useProducts(isAdmin ? adminCabangId || null : kasir?.cabang_id, false);
+  // productType moved below pengaturan
 
   // Form input state (current item being added)
   const [selectedId, setSelectedId]   = useState("");
@@ -74,6 +80,10 @@ export default function KasirPage() {
   const [productSearch, setProductSearch] = useState("");
   const productDropdownRef = useRef(null);
   const [showMobileCart, setShowMobileCart] = useState(false); // Mobile cart modal
+  
+  // Scanner state
+  const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
+  const [barcodeInput, setBarcodeInput] = useState("");
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -82,6 +92,12 @@ export default function KasirPage() {
       }
       if (pelangganDropdownRef.current && !pelangganDropdownRef.current.contains(event.target)) {
         setPelangganOpen(false);
+      }
+      if (cabangDropdownRef.current && !cabangDropdownRef.current.contains(event.target)) {
+        setAdminCabangOpen(false);
+      }
+      if (kasirDropdownRef.current && !kasirDropdownRef.current.contains(event.target)) {
+        setAdminKasirOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -111,6 +127,9 @@ export default function KasirPage() {
     diskon_global_nama: 'Diskon Spesial',
     diskon_global_persen: 0
   });
+  
+  const productType = (pengaturan?.app_mode === 'resto' || pengaturan?.app_mode === 'cafe') ? 'resto' : null;
+  const { products, loading, error } = useProducts(isAdmin ? adminCabangId || null : kasir?.cabang_id, false, productType);
 
   // Member / Pelanggan state
   const [pelangganList, setPelangganList] = useState([]);
@@ -119,6 +138,10 @@ export default function KasirPage() {
   const [pelangganOpen, setPelangganOpen] = useState(false);
   const [gunakanPoin, setGunakanPoin] = useState(false);
   const pelangganDropdownRef = useRef(null);
+
+  // KDS & Pesanan state
+  const [tipePesanan, setTipePesanan] = useState("dine-in");
+  const [noMeja, setNoMeja] = useState("");
 
   // Load pengaturan global
   useEffect(() => {
@@ -153,19 +176,63 @@ export default function KasirPage() {
     };
   }, []);
 
+  // ── Keyboard Barcode Scanner Listener ──
+  const handleBarcodeScan = (result) => {
+    if (!result) return;
+    const found = products.find(p => p.sku_id === result || String(p.id) === result || (p.nama_barang || p.nama) === result);
+    if (found) {
+      setSelectedId(String(found.id));
+      setQty(1);
+      showToast("success", `Produk ${found.nama_barang || found.nama} berhasil di-scan!`);
+    } else {
+      showToast("error", `Produk dengan barcode ${result} tidak ditemukan!`);
+    }
+  };
+
+  useEffect(() => {
+    // Only listen if scanner is active in settings (or fallback to always active if user wants)
+    let timer;
+    const handleKeyDown = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+        return;
+      }
+      
+      if (e.key === 'Enter') {
+        if (barcodeInput) {
+          handleBarcodeScan(barcodeInput);
+          setBarcodeInput("");
+        }
+      } else if (e.key.length === 1) { // Huruf/angka
+        setBarcodeInput(prev => prev + e.key);
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          setBarcodeInput(""); 
+        }, 100); 
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      clearTimeout(timer);
+    };
+  }, [barcodeInput, products]);
+
   // Load cabang dan kasir untuk admin (hanya sekali)
   useEffect(() => {
     async function loadAdminData() {
       if (isAdmin) {
-        const { data: cabangData } = await supabase.from("cabang").select("id, nama").order("nama");
-        if (cabangData) setCabangList(cabangData);
-        
-        const { data: kasirData } = await supabase
-          .from("kasir")
-          .select("id, nama_lengkap, username, cabang_id")
-          .eq("role", "kasir")
-          .order("nama_lengkap");
-        if (kasirData) setKasirList(kasirData);
+        try {
+          const { data: cabangData } = await api.get("/cabang");
+          if (cabangData) setCabangList(cabangData);
+          
+          const { data: kasirData } = await api.get("/kasir");
+          if (kasirData) {
+            setKasirList(kasirData.filter(k => k.role === "kasir"));
+          }
+        } catch (err) {
+          console.error("Failed to load admin data:", err);
+        }
       }
     }
     loadAdminData();
@@ -181,14 +248,15 @@ export default function KasirPage() {
   // Load bank list (hanya sekali)
   useEffect(() => {
     async function loadBankList() {
-      const { data } = await supabase
-        .from("bank_account")
-        .select("nama_bank, nomor_rekening, atas_nama")
-        .eq("aktif", true)
-        .order("nama_bank");
-      if (data && data.length > 0) {
-        setBankList(data);
-        if (!namaBank) setNamaBank(data[0].nama_bank);
+      try {
+        const { data } = await api.get("/bank");
+        if (data && data.length > 0) {
+          const activeBanks = data.filter(b => b.aktif);
+          setBankList(activeBanks);
+          if (!namaBank && activeBanks.length > 0) setNamaBank(activeBanks[0].nama_bank);
+        }
+      } catch (err) {
+        console.error("Failed to load bank list:", err);
       }
     }
     loadBankList();
@@ -293,17 +361,12 @@ export default function KasirPage() {
       today.setHours(0, 0, 0, 0);
       const todayIso = today.toISOString();
       
-      // Get max sequence number for today (including cancelled transactions)
-      const { data, error } = await supabase
-        .from("transaksi")
-        .select("order_number")
-        .gte("created_at", todayIso)
-        .order("order_number", { ascending: false })
-        .limit(1);
+      // Get max sequence number for today
+      const { data } = await api.get("/transactions/latest-order");
 
-      if (!error && data && data.length > 0) {
+      if (data && data.order_number) {
         // Extract sequence from last order number (e.g., TS-20260518-001 → 001)
-        const lastOrderNumber = data[0].order_number;
+        const lastOrderNumber = data.order_number;
         const match = lastOrderNumber.match(/-(\d{3})$/);
         
         if (match) {
@@ -463,10 +526,60 @@ export default function KasirPage() {
 
   };
 
+  const addScannedToCart = (scannedProduct, qtyToAdd) => {
+    if (scannedProduct.stok !== null && scannedProduct.stok !== undefined) {
+      const existingInCart = cart
+        .filter(c => c.id === scannedProduct.id)
+        .reduce((sum, c) => sum + c.qty, 0);
+      
+      const totalQty = existingInCart + qtyToAdd;
+      
+      if (totalQty > scannedProduct.stok) {
+        showToast("error", `Stok tidak cukup! Tersedia: ${scannedProduct.stok} ${scannedProduct.satuan}`);
+        return false; 
+      }
+    }
+
+    const existingIdx = cart.findIndex(c => c.id === scannedProduct.id && !c.catatan);
+    if (existingIdx >= 0) {
+      const newCart = [...cart];
+      newCart[existingIdx].qty += qtyToAdd;
+      newCart[existingIdx].subtotal = newCart[existingIdx].qty * newCart[existingIdx].harga;
+      setCart(newCart);
+    } else {
+      setCart([...cart, {
+        id: scannedProduct.id,
+        nama: scannedProduct.nama_barang || scannedProduct.nama,
+        harga: scannedProduct.harga,
+        satuan: scannedProduct.satuan || 'pcs',
+        qty: qtyToAdd,
+        catatan: "",
+        subtotal: scannedProduct.harga * qtyToAdd
+      }]);
+    }
+    showToast("success", `${qtyToAdd}x ${scannedProduct.nama_barang || scannedProduct.nama} ditambahkan ke keranjang.`);
+    return true; 
+  };
+
   const removeFromCart = (index) => {
     const newCart = [...cart];
     newCart.splice(index, 1);
     setCart(newCart);
+  };
+
+  const decreaseCartItem = (productId) => {
+    const existingIdx = cart.findIndex(c => c.id === productId && !c.catatan);
+    if (existingIdx >= 0) {
+      const newCart = [...cart];
+      if (newCart[existingIdx].qty > 1) {
+        newCart[existingIdx].qty -= 1;
+        newCart[existingIdx].subtotal = newCart[existingIdx].qty * newCart[existingIdx].harga;
+        setCart(newCart);
+      } else {
+        newCart.splice(existingIdx, 1);
+        setCart(newCart);
+      }
+    }
   };
 
   const pickMetode = (v) => {
@@ -476,6 +589,20 @@ export default function KasirPage() {
   };
 
   const uangPas = () => setJumlahUang(String(totalSetelahDiskon));
+
+  const clearCart = () => {
+    setCart([]);
+    setMetode("tunai");
+    setJumlahUang("");
+    setNamaBank("");
+    setSelectedPelanggan(null);
+    setGunakanPoin(false);
+    setTipePesanan("dine-in");
+    setNoMeja("");
+    setCatatan("");
+    localStorage.removeItem(STORAGE_KEY_CART);
+    localStorage.removeItem(STORAGE_KEY_PAYMENT);
+  };
 
   const handleReset = () => {
     setCart([]); setMetode("tunai"); setJumlahUang(""); setNamaBank(bankList[0]?.nama_bank || "");
@@ -567,7 +694,7 @@ export default function KasirPage() {
           nama_cabang       : selectedCabang?.nama || null,
           pelanggan_id      : selectedPelanggan?.id || null,
           poin_didapat      : poinDidapat,
-          poin_dipakai      : poinDipakai,
+          poin_dipakai      : poin_dipakai,
           diskon_global_rp  : diskonGlobalRp,
           diskon_poin_rp    : diskonPoinRp,
           items             : cart,
@@ -608,6 +735,7 @@ export default function KasirPage() {
       namaCabang: selectedCabang?.nama || null,
       namaToko: namaTokoGlobal || "Toko Senin",
       pelanggan: selectedPelanggan,
+      noMeja: tipePesanan === 'takeaway' ? 'Takeaway' : noMeja,
       waktu: new Date().toLocaleString("id-ID"),
       _payload: {
         order_number      : newOrderNumber,
@@ -626,10 +754,55 @@ export default function KasirPage() {
         poin_dipakai      : poinDipakai,
         diskon_global_rp  : diskonGlobalRp,
         diskon_poin_rp    : diskonPoinRp,
+        no_meja           : tipePesanan === 'takeaway' ? 'Takeaway' : noMeja,
+        order_status      : 'selesai',
         items             : cart,
       }
     });
     setModalOpen(true);
+  };
+
+  const handleSimpanPesanan = async () => {
+    if (cart.length === 0) return;
+    const adminMode = isAdmin && !adminCabangId;
+    if (adminMode) return showToast("error", "Pilih cabang terlebih dahulu");
+    
+    setSubmitting(true);
+    try {
+      const newOrderNumber = await generateOrderNumber();
+      const selectedKasir = isAdmin ? kasirList.find(k => String(k.id) === String(adminKasirId)) : kasir;
+      const selectedCabang = isAdmin ? cabangList.find(c => String(c.id) === String(adminCabangId)) : kasir?.cabang;
+
+      const payload = {
+        order_number      : newOrderNumber,
+        subtotal          : totalCart,
+        total_harga       : totalSetelahDiskon,
+        metode_pembayaran : 'pending', // Pending payment
+        nama_bank         : null,
+        jumlah_bayar      : 0,
+        kembalian         : null,
+        nama_kasir        : selectedKasir?.nama_lengkap || "Unknown",
+        kasir_id          : isAdmin ? adminKasirId : (kasir?.id || null),
+        cabang_id         : isAdmin ? adminCabangId : (kasir?.cabang_id || null),
+        nama_cabang       : selectedCabang?.nama || null,
+        pelanggan_id      : selectedPelanggan?.id || null,
+        poin_didapat      : poinDidapat,
+        poin_dipakai      : poinDipakai,
+        diskon_global_rp  : diskonGlobalRp,
+        diskon_poin_rp    : diskonPoinRp,
+        no_meja           : tipePesanan === 'takeaway' ? 'Takeaway' : noMeja,
+        order_status      : 'menunggu',
+        items             : cart,
+      };
+
+      await saveTransaction(payload);
+      showToast("success", "Pesanan berhasil disimpan!");
+      clearCart();
+    } catch (err) {
+      showToast("error", err.message || "Gagal menyimpan pesanan");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // ── Konfirmasi: Simpan ke Supabase setelah user setuju ──
@@ -771,7 +944,7 @@ export default function KasirPage() {
     <main className="pt-20 pb-8 lg:ml-[280px] px-2 sm:px-4 md:px-margin-page min-h-[100dvh] print:p-0 print:m-0 print:min-h-0">
 
       {/* Welcome Banner */}
-      <section className="mb-sm md:mb-lg max-w-4xl print:hidden">
+      <section className="mb-sm md:mb-lg w-full print:hidden">
         <h2 className="text-headline-md md:text-headline-lg text-on-surface mb-xs">
           {kasir?.nama_lengkap || "Kasir"} 
           <span className="text-body-lg md:text-headline-md text-on-surface-variant ml-2">
@@ -780,58 +953,115 @@ export default function KasirPage() {
         </h2>
         {isAdmin ? (
           <div className="space-y-sm">
-            <div className="bg-primary-container/20 border-l-4 border-primary p-sm md:p-md rounded-r-xl overflow-hidden">
-              <p className="text-body-md md:text-body-lg text-primary flex items-center gap-2 mb-sm md:mb-md">
-                <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
-                <span className="hidden sm:inline">Mode Admin: Pilih {pengaturan?.mode_cabang_aktif ? "cabang dan " : ""}kasir untuk melakukan transaksi</span>
-                <span className="sm:hidden">Mode Admin</span>
-              </p>
+            <div className="relative overflow-hidden rounded-xl shadow-md group mb-sm md:mb-md">
+              <div className="absolute inset-0 bg-gradient-to-r from-primary to-secondary transition-transform duration-700 group-hover:scale-105"></div>
+              <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+              <div className="relative p-sm md:p-md">
+                <p className="text-body-md md:text-body-lg text-white flex items-center gap-2 font-medium">
+                  <span className="material-symbols-outlined text-[20px] animate-pulse">admin_panel_settings</span>
+                  <span className="hidden sm:inline">Mode Admin: Pilih {pengaturan?.mode_cabang_aktif ? "cabang dan " : ""}kasir untuk melakukan transaksi</span>
+                  <span className="sm:hidden">Mode Admin</span>
+                </p>
+              </div>
+            </div>
               <div className={`grid grid-cols-1 ${pengaturan?.mode_cabang_aktif ? 'md:grid-cols-2' : ''} gap-sm`}>
                 
                 {pengaturan?.mode_cabang_aktif && (
-                  <div className="space-y-xs">
+                  <div className="space-y-xs relative" ref={cabangDropdownRef}>
                     <label className="text-label-sm text-on-surface-variant block">Pilih Cabang *</label>
-                    <select
-                      value={adminCabangId}
-                      onChange={(e) => setAdminCabangId(e.target.value)}
-                      className="h-10 md:h-11 w-full px-sm md:px-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-sm md:text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
+                    <div
+                      onClick={() => setAdminCabangOpen(!adminCabangOpen)}
+                      className="h-10 md:h-12 w-full px-sm md:px-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-sm md:text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface cursor-pointer flex items-center justify-between shadow-sm hover:shadow transition-shadow"
                     >
-                      <option value="">-- Pilih Cabang --</option>
-                      {cabangList.map((c) => (
-                        <option key={c.id} value={c.id}>{c.nama}</option>
-                      ))}
-                    </select>
+                      <span className={`${adminCabangId ? "text-on-surface font-semibold" : "text-outline"}`}>
+                        {adminCabangId ? (cabangList.find(c => c.id === adminCabangId)?.nama || "Pilih Cabang") : "Pilih Cabang"}
+                      </span>
+                      <span className="material-symbols-outlined text-outline transition-transform duration-200 text-[20px]" style={{ transform: adminCabangOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
+                        expand_more
+                      </span>
+                    </div>
+
+                    {adminCabangOpen && (
+                      <div className="absolute top-[100%] left-0 w-full mt-xs bg-surface-container-lowest rounded-lg border border-outline-variant/30 shadow-lg z-20 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 flex flex-col max-h-[250px]">
+                        <div className="overflow-y-auto p-xs space-y-[2px]">
+                          {cabangList.map((c) => {
+                            const active = c.id === adminCabangId;
+                            return (
+                              <div
+                                key={c.id}
+                                onClick={() => {
+                                  setAdminCabangId(c.id);
+                                  setAdminCabangOpen(false);
+                                }}
+                                className={`px-md py-sm rounded-lg cursor-pointer transition-all text-body-md ${
+                                  active ? "bg-primary text-on-primary font-semibold shadow-sm" : "hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
+                                }`}
+                              >
+                                {c.nama}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
-                <div className="space-y-xs">
+                
+                <div className="space-y-xs relative" ref={kasirDropdownRef}>
                   <label className="text-label-sm text-on-surface-variant block">Atas Nama Kasir *</label>
-                  <select
-                    value={adminKasirId}
-                    onChange={(e) => setAdminKasirId(e.target.value)}
-                    className="h-10 md:h-11 w-full px-sm md:px-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-sm md:text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
+                  <div
+                    onClick={() => setAdminKasirOpen(!adminKasirOpen)}
+                    className="h-10 md:h-12 w-full px-sm md:px-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-sm md:text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface cursor-pointer flex items-center justify-between shadow-sm hover:shadow transition-shadow"
                   >
-                    <option value="">-- Pilih Kasir --</option>
-                    {kasirList
-                      .filter(k => (!pengaturan?.mode_cabang_aktif) || !adminCabangId || k.cabang_id === adminCabangId)
-                      .map((k) => (
-                        <option key={k.id} value={k.id}>
-                          {k.nama_lengkap} ({k.username})
-                        </option>
-                      ))}
-                  </select>
+                    <span className={`${adminKasirId ? "text-on-surface font-semibold" : "text-outline"}`}>
+                      {adminKasirId ? (kasirList.find(k => k.id === adminKasirId)?.nama_lengkap || "Pilih Kasir") : "Pilih Kasir"}
+                    </span>
+                    <span className="material-symbols-outlined text-outline transition-transform duration-200 text-[20px]" style={{ transform: adminKasirOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
+                      expand_more
+                    </span>
+                  </div>
+
+                  {adminKasirOpen && (
+                    <div className="absolute top-[100%] left-0 w-full mt-xs bg-surface-container-lowest rounded-lg border border-outline-variant/30 shadow-lg z-10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 flex flex-col max-h-[250px]">
+                      <div className="overflow-y-auto p-xs space-y-[2px]">
+                        {kasirList
+                          .filter(k => (!pengaturan?.mode_cabang_aktif) || !adminCabangId || k.cabang_id === adminCabangId)
+                          .map((k) => {
+                            const active = k.id === adminKasirId;
+                            return (
+                              <div
+                                key={k.id}
+                                onClick={() => {
+                                  setAdminKasirId(k.id);
+                                  setAdminKasirOpen(false);
+                                }}
+                                className={`px-md py-sm rounded-lg cursor-pointer transition-all text-body-md ${
+                                  active ? "bg-primary text-on-primary font-semibold shadow-sm" : "hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
+                                }`}
+                              >
+                                {k.nama_lengkap} ({k.username})
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
-          </div>
         ) : (
-          <div className="bg-primary-container/20 border-l-4 border-primary p-sm md:p-md rounded-r-xl overflow-hidden">
-            <p
-              className="text-body-sm md:text-body-lg text-primary leading-tight transition-opacity duration-500 flex items-center gap-2"
-              style={{ opacity: fadeIn ? 1 : 0 }}
-            >
-              <span className="material-symbols-outlined text-[16px] md:text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>{MOTIVASI[msgIdx].icon}</span>
-              <span className="line-clamp-2 md:line-clamp-none">{MOTIVASI[msgIdx].text}</span>
-            </p>
+          <div className="relative overflow-hidden rounded-xl shadow-md group">
+            <div className="absolute inset-0 bg-gradient-to-r from-primary to-secondary transition-transform duration-700 group-hover:scale-105"></div>
+            <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+            <div className="relative p-sm md:p-md">
+              <p
+                className="text-body-sm md:text-body-lg text-white leading-tight transition-opacity duration-500 flex items-center gap-2 font-medium"
+                style={{ opacity: fadeIn ? 1 : 0 }}
+              >
+                <span className="material-symbols-outlined text-[18px] md:text-[22px] animate-pulse" style={{ fontVariationSettings: "'FILL' 1" }}>{MOTIVASI[msgIdx].icon}</span>
+                <span className="line-clamp-2 md:line-clamp-none">{MOTIVASI[msgIdx].text}</span>
+              </p>
+            </div>
           </div>
         )}
       </section>
@@ -840,87 +1070,211 @@ export default function KasirPage() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-sm md:gap-lg items-start print:block">
 
         {/* ── LEFT: Product Form ── */}
-        <div className="xl:col-span-7 space-y-sm md:space-y-gutter print:hidden">
-          <div className="bg-surface-container-lowest p-sm md:p-gutter lg:p-md rounded-xl shadow-sm border border-outline-variant/20">
+        <div className="xl:col-span-7 flex flex-col gap-sm md:gap-gutter">
+          {/* Header Mobile - Hanya muncul di mobile, sembunyikan di desktop */}
+          <div className="md:hidden bg-surface text-on-surface p-4 border-b border-outline-variant/20 mb-4 flex items-center justify-between shadow-sm">
+            <div>
+              <h2 className="text-headline-sm font-bold text-primary">Kasir</h2>
+              <p className="text-label-md text-on-surface-variant">{kasir?.nama_lengkap || "User"}</p>
+            </div>
+            <div className="bg-primary/10 text-primary p-2 rounded-lg">
+              <span className="material-symbols-outlined text-[28px]">point_of_sale</span>
+            </div>
+          </div>
+          <div className="bg-surface-container-lowest p-sm md:p-gutter lg:p-md rounded-xl shadow-sm border border-outline-variant/20 hover:shadow-md transition-all duration-300">
 
-            <h3 className="text-headline-sm md:text-headline-md text-primary mb-sm md:mb-md flex items-center gap-xs">
-              <span className="material-symbols-outlined text-[20px] md:text-[24px]">shopping_basket</span>
-              <span className="hidden sm:inline">Tambah Barang</span>
-              <span className="sm:hidden">Produk</span>
-            </h3>
+            <div className="flex items-center justify-between mb-sm md:mb-md">
+              <div className="flex items-center gap-xs">
+                <span className="material-symbols-outlined text-[20px] md:text-[24px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>shopping_basket</span>
+                <h3 className="text-headline-sm md:text-headline-md text-on-surface font-bold">
+                  <span className="hidden sm:inline">{pengaturan?.app_mode === 'resto' || pengaturan?.app_mode === 'cafe' ? 'Pilih Menu' : 'Tambah Barang'}</span>
+                  <span className="sm:hidden">Produk</span>
+                </h3>
+              </div>
+            </div>
 
-            <div className="space-y-sm md:space-y-md">
+            {(pengaturan?.app_mode === 'resto' || pengaturan?.app_mode === 'cafe') ? (
+              <div className="space-y-md">
+                {/* Search Bar for Resto Mode */}
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant" style={{ fontSize: "20px" }}>search</span>
+                  <input
+                    type="text"
+                    placeholder="Cari menu..."
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    className="w-full h-12 pl-10 pr-md rounded-lg border border-outline-variant/50 bg-surface-container-low text-label-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all text-on-surface"
+                  />
+                </div>
+
+                {/* Grid of Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4 max-h-[550px] overflow-y-auto pr-1 scrollbar-thin">
+                  {products
+                    .filter((p) => !productSearch || (p.nama_barang || p.nama)?.toLowerCase().includes(productSearch.toLowerCase()))
+                    .map((p) => {
+                      const st = p.stok !== null && p.stok !== undefined ? p.stok : null;
+                      const isOutOfStock = st !== null && st <= 0;
+                      const itemInCart = cart.find(c => c.id === p.id && !c.catatan);
+                      const qtyInCart = itemInCart ? itemInCart.qty : 0;
+                      
+                      return (
+                      <div
+                        key={p.id}
+                        className={`bg-surface rounded-xl shadow-sm border overflow-hidden transition-all flex flex-col ${isOutOfStock ? "opacity-50 border-outline-variant/30 grayscale-[50%]" : "border-outline-variant/30 hover:shadow-md hover:border-primary/50"}`}
+                      >
+                        <div 
+                          className={`aspect-square w-full relative ${isOutOfStock ? "cursor-not-allowed" : "cursor-pointer group"}`}
+                          onClick={() => {
+                            if (!isOutOfStock) addScannedToCart(p, 1);
+                          }}
+                        >
+                          {p.image_url ? (
+                            <div className="w-full h-full bg-surface-container-high overflow-hidden relative">
+                              <img src={p.image_url} alt={p.nama_barang || p.nama} className={`w-full h-full object-cover transition-transform duration-300 ${!isOutOfStock && "group-hover:scale-105"}`} />
+                              {isOutOfStock && (
+                                <div className="absolute inset-0 bg-surface/50 flex flex-col items-center justify-center">
+                                  <span className="bg-error text-on-error text-label-sm font-bold px-2 py-1 rounded-md">Habis</span>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className={`w-full h-full bg-primary/10 flex flex-col items-center justify-center text-primary transition-colors relative ${!isOutOfStock && "group-hover:bg-primary/20"}`}>
+                              <span className="material-symbols-outlined text-4xl mb-2" style={{ fontVariationSettings: "'FILL' 1" }}>restaurant_menu</span>
+                              {isOutOfStock && (
+                                <div className="absolute inset-0 bg-surface/50 flex flex-col items-center justify-center">
+                                  <span className="bg-error text-on-error text-label-sm font-bold px-2 py-1 rounded-md">Habis</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3 flex-1 flex flex-col justify-between">
+                          <p className="text-label-md font-bold text-on-surface line-clamp-2 leading-tight mb-2">{p.nama_barang || p.nama}</p>
+                          <div className="flex items-end justify-between mt-auto">
+                            <div>
+                              <p className="text-label-md text-primary font-bold">{rupiah(p.harga)}</p>
+                              {st !== null && !isOutOfStock && (
+                                <p className="text-label-sm text-on-surface-variant opacity-70">Stok: {st}</p>
+                              )}
+                            </div>
+                            
+                            {!isOutOfStock && (
+                              <div className="flex items-center bg-surface-container rounded-full overflow-hidden border border-outline-variant/30 shrink-0 shadow-sm">
+                                {qtyInCart > 0 ? (
+                                  <>
+                                    <button 
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); decreaseCartItem(p.id); }}
+                                      className="w-8 h-8 flex items-center justify-center text-on-surface hover:bg-surface-container-highest transition-colors active:bg-surface-container-highest"
+                                    >
+                                      <span className="material-symbols-outlined text-[18px]">remove</span>
+                                    </button>
+                                    <span className="w-6 text-center text-label-md font-bold text-primary">{qtyInCart}</span>
+                                    <button 
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); addScannedToCart(p, 1); }}
+                                      className="w-8 h-8 flex items-center justify-center text-on-primary bg-primary hover:opacity-90 transition-colors active:scale-95"
+                                    >
+                                      <span className="material-symbols-outlined text-[18px]">add</span>
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button 
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); addScannedToCart(p, 1); }}
+                                    className="w-8 h-8 flex items-center justify-center text-primary hover:bg-primary/10 transition-colors rounded-full"
+                                  >
+                                    <span className="material-symbols-outlined text-[18px]">add</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )})}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-sm md:space-y-md">
               {/* Dropdown Produk */}
               <div className="space-y-xs relative" ref={productDropdownRef}>
                 <label className="text-label-sm md:text-label-md text-on-surface-variant block">Pilih Produk</label>
-                <div
-                  onClick={() => { if (!loading) setProductOpen(!productOpen); }}
-                  className={`h-10 md:h-12 w-full px-sm md:px-md rounded-lg border flex items-center justify-between transition-all ${
-                    loading ? "cursor-not-allowed opacity-60 bg-surface-container-low border-[#bfc9c1]" : "cursor-pointer"
-                  } ${
-                    productOpen ? "border-primary bg-primary-container/10 ring-2 ring-primary/20" : "border-[#bfc9c1] bg-surface-container-low hover:border-primary/50 hover:bg-surface-container"
-                  }`}
-                >
-                  <span className={`text-body-sm md:text-body-md truncate ${selectedId ? "text-on-surface" : "text-on-surface-variant"}`}>
-                    {loading ? "Memuat..."
-                      : error ? "Gagal memuat"
-                      : product ? (product.nama_barang || product.nama) : "Pilih produk..."}
-                  </span>
-                  <span className="material-symbols-outlined text-outline transition-transform duration-200 text-[20px]" style={{ transform: productOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
-                    expand_more
-                  </span>
-                </div>
+                <div className="flex items-stretch gap-2">
+                  <div className="relative flex-1" ref={productDropdownRef}>
+                    <div
+                      onClick={() => setProductOpen(!productOpen)}
+                      className="h-12 w-full px-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface cursor-pointer flex items-center justify-between shadow-sm hover:shadow transition-shadow"
+                    >
+                      <span className={`${product ? "text-on-surface font-semibold" : "text-outline"}`}>
+                        {loading 
+                          ? "Memuat..." 
+                          : product ? (product.nama_barang || product.nama) : "Pilih produk..."}
+                      </span>
+                      <span className="material-symbols-outlined text-outline transition-transform duration-200 text-[20px]" style={{ transform: productOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
+                        expand_more
+                      </span>
+                    </div>
 
-                {productOpen && (
-                  <div className="absolute top-[100%] left-0 w-full mt-xs bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-lg z-10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 flex flex-col max-h-[350px]">
-                    <div className="p-sm border-b border-outline-variant/20 sticky top-0 bg-surface-container-lowest z-10 shrink-0">
-                      <div className="relative">
-                        <span className="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant" style={{ fontSize: "20px" }}>search</span>
-                        <input
-                          type="text" placeholder="Cari nama produk..." value={productSearch}
-                          onChange={(e) => setProductSearch(e.target.value)}
-                          className="w-full h-10 pl-10 pr-md rounded-lg border border-outline-variant/50 bg-surface-container-low text-label-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all text-on-surface"
-                          autoFocus onClick={(e) => e.stopPropagation()}
-                        />
-                      </div>
-                    </div>
-                    <div className="overflow-y-auto p-xs space-y-[2px] flex-grow">
-                      {products
-                        .filter((p) => !productSearch || (p.nama_barang || p.nama)?.toLowerCase().includes(productSearch.toLowerCase()))
-                        .map((p) => {
-                        const active = String(p.id) === String(selectedId);
-                        return (
-                          <div
-                            key={p.id}
-                            onClick={() => { 
-                              setSelectedId(String(p.id)); 
-                              setProductOpen(false); 
-                              setProductSearch(""); 
-                              setQty(1);
-                              setInputValue("");
-                              setInputUnit("");
-                              setCatatan("");
-                            }}
-                            className={`flex flex-col gap-1 px-md py-sm rounded-lg cursor-pointer transition-all ${
-                              active
-                                ? "bg-primary text-on-primary shadow-sm"
-                                : "hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
-                            }`}
-                          >
-                            <div className="flex justify-between items-center w-full">
-                              <span className={`text-body-md font-semibold ${active ? "text-white" : ""}`}>{p.nama_barang || p.nama}</span>
-                              <span className={`text-label-md font-bold ${active ? "text-white/90" : ""}`}>{rupiah(p.harga)}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className={`text-label-sm px-xs py-[2px] rounded-md uppercase ${active ? "bg-white/20 text-white" : "bg-surface-container opacity-80"}`}>{p.satuan || "pcs"}</span>
-                              {p.stok != null && <span className={`text-label-sm ${active ? "text-white/80" : "opacity-70"}`}>Sisa Stok: {p.stok}</span>}
-                            </div>
+                    {productOpen && (
+                      <div className="absolute top-[100%] left-0 w-full mt-xs bg-surface-container-lowest rounded-lg border border-outline-variant/30 shadow-lg z-10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 flex flex-col max-h-[350px]">
+                        <div className="p-sm border-b border-outline-variant/20 sticky top-0 bg-surface-container-lowest z-10 shrink-0">
+                          <div className="relative">
+                            <span className="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant" style={{ fontSize: "20px" }}>search</span>
+                            <input
+                              type="text" placeholder="Cari nama produk..." value={productSearch}
+                              onChange={(e) => setProductSearch(e.target.value)}
+                              className="w-full h-10 pl-10 pr-md rounded-lg border border-outline-variant/50 bg-surface-container-low text-label-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all text-on-surface"
+                              autoFocus onClick={(e) => e.stopPropagation()}
+                            />
                           </div>
-                        );
-                      })}
-                    </div>
+                        </div>
+                        <div className="overflow-y-auto p-xs space-y-[2px] flex-grow">
+                          {products
+                            .filter((p) => !productSearch || (p.nama_barang || p.nama)?.toLowerCase().includes(productSearch.toLowerCase()))
+                            .map((p) => {
+                            const active = String(p.id) === String(selectedId);
+                            return (
+                              <div
+                                key={p.id}
+                                onClick={() => { 
+                                  setSelectedId(String(p.id)); 
+                                  setProductOpen(false); 
+                                  setProductSearch(""); 
+                                  setQty(1);
+                                  setInputValue("");
+                                  setInputUnit("");
+                                  setCatatan("");
+                                }}
+                                className={`flex flex-col gap-1 px-md py-sm rounded-lg cursor-pointer transition-all ${
+                                  active
+                                    ? "bg-primary text-on-primary shadow-sm"
+                                    : "hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
+                                }`}
+                              >
+                                <div className="flex justify-between items-center w-full">
+                                  <span className={`text-body-md font-semibold ${active ? "text-white" : ""}`}>{p.nama_barang || p.nama}</span>
+                                  <span className={`text-label-md font-bold ${active ? "text-white/90" : ""}`}>{rupiah(p.harga)}</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className={`text-label-sm px-xs py-[2px] rounded-md uppercase ${active ? "bg-white/20 text-white" : "bg-surface-container opacity-80"}`}>{p.satuan || "pcs"}</span>
+                                  {p.stok != null && <span className={`text-label-sm ${active ? "text-white/80" : "opacity-70"}`}>Sisa Stok: {p.stok}</span>}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+
+                  <button
+                    onClick={() => setBarcodeScannerOpen(true)}
+                    className="h-12 w-12 shrink-0 grid place-items-center rounded-lg bg-primary text-on-primary hover:bg-primary/90 transition-colors shadow-sm"
+                  >
+                    <span className="material-symbols-outlined block text-[24px] leading-none m-0 p-0 text-center">qr_code_scanner</span>
+                  </button>
+                </div>
               </div>
 
               {/* Harga & Subtotal */}
@@ -1098,19 +1452,20 @@ export default function KasirPage() {
                 type="button"
                 onClick={handleAddToCart}
                 disabled={!selectedId}
-                className="w-full h-12 bg-secondary text-on-secondary rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#4b6352] transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed mt-4"
+                className="w-full h-12 bg-primary text-on-primary rounded-lg font-bold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed mt-4"
               >
                 <span className="material-symbols-outlined text-[20px]">add_shopping_cart</span>
                 Tambahkan ke Keranjang
               </button>
 
             </div>
+            )}
           </div>
         </div>
 
         {/* ── RIGHT: Cart & Checkout ── */}
-        <div className="hidden xl:block xl:col-span-5 space-y-gutter print:block">
-          <form onSubmit={handleSubmit} className="bg-surface-container-lowest p-gutter md:p-md rounded-xl shadow-md border border-outline-variant/10 flex flex-col h-full print:shadow-none print:border-none">
+        <div className="hidden xl:block xl:col-span-5 flex flex-col gap-gutter print:block">
+          <form onSubmit={handleSubmit} className="bg-surface-container-lowest p-gutter md:p-md rounded-xl shadow-md border border-outline-variant/20 hover:shadow-lg transition-all duration-300 flex flex-col h-full print:shadow-none print:border-none">
             
             <div className="flex justify-between items-center mb-md border-b border-outline-variant/20 pb-sm">
               <div className="flex items-center gap-sm">
@@ -1144,7 +1499,7 @@ export default function KasirPage() {
                     : item.qty;
                   
                   return (
-                  <div key={idx} className="flex justify-between items-center p-md bg-surface-container-low rounded-xl border border-outline-variant/20 hover:border-primary/20 transition-colors group">
+                  <div key={idx} className="flex justify-between items-center p-md bg-surface-container-lowest rounded-xl border border-outline-variant/20 shadow-sm hover:shadow-md hover:border-primary/30 hover:bg-primary/5 transition-all duration-300 group">
                     <div className="flex-1 min-w-0">
                       <p className="text-body-md font-bold text-on-surface truncate">{item.nama}</p>
                       <p className="text-label-md text-on-surface-variant mt-0.5">
@@ -1157,7 +1512,7 @@ export default function KasirPage() {
                       <button
                         type="button"
                         onClick={() => removeFromCart(idx)}
-                        className="w-8 h-8 flex items-center justify-center text-outline hover:text-error hover:bg-error-container rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                        className="w-8 h-8 flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-highest rounded-lg transition-all opacity-0 group-hover:opacity-100"
                         title="Hapus"
                       >
                         <span className="material-symbols-outlined text-[18px]">delete</span>
@@ -1188,7 +1543,7 @@ export default function KasirPage() {
                   ].map(({ id, label, icon, desc }) => (
                     <button
                       key={id} type="button" onClick={() => pickMetode(id)}
-                      className={`relative flex flex-col items-center justify-center gap-1 py-md rounded-xl border-2 font-semibold transition-all duration-200 active:scale-95 ${
+                      className={`relative flex flex-col items-center justify-center gap-1 py-md rounded-lg border-2 font-semibold transition-all duration-200 active:scale-95 ${
                         metode === id
                           ? "bg-primary border-primary text-on-primary shadow-md scale-[1.02]"
                           : "bg-surface-container-lowest border-outline-variant/40 text-on-surface-variant hover:border-primary/40 hover:bg-primary-container/10 hover:text-primary"
@@ -1225,18 +1580,38 @@ export default function KasirPage() {
                           className={`${inputCls} pl-12 font-medium`} 
                           placeholder="0" 
                         />
-                        <button type="button" onClick={uangPas} className="absolute right-xs top-1/2 -translate-y-1/2 px-sm py-[4px] bg-primary-container text-on-primary-container text-label-sm rounded-md font-bold hover:bg-primary hover:text-on-primary transition-colors">
+                        <button 
+                          type="button" 
+                          onClick={uangPas} 
+                          className={`absolute right-xs top-1/2 -translate-y-1/2 px-sm py-[4px] text-label-sm font-bold rounded-md transition-colors ${
+                            String(jumlahUang) === String(totalSetelahDiskon)
+                              ? "bg-primary text-white shadow-sm"
+                              : "bg-secondary/10 text-secondary hover:bg-primary hover:text-white"
+                          }`}
+                        >
                           Uang Pas
                         </button>
                       </div>
                     </div>
                     {/* Quick Amounts */}
                     <div className="flex gap-xs mt-xs">
-                      {QUICK_AMOUNTS.map((amt) => (
-                        <button key={amt} type="button" onClick={() => { setJumlahUang(String(amt)); clearToast(); }} className="flex-1 py-[6px] border border-outline-variant/30 bg-surface-container-low text-label-sm rounded-lg hover:bg-primary-container hover:text-on-primary-container hover:border-primary/50 transition-colors">
-                          {rupiah(amt).replace("Rp ", "")}
-                        </button>
-                      ))}
+                      {QUICK_AMOUNTS.map((amt) => {
+                        const isSelected = String(jumlahUang) === String(amt);
+                        return (
+                          <button 
+                            key={amt} 
+                            type="button" 
+                            onClick={() => { setJumlahUang(String(amt)); clearToast(); }} 
+                            className={`flex-1 py-[6px] text-label-sm font-bold rounded-lg transition-colors ${
+                              isSelected 
+                                ? "bg-primary text-white shadow-sm" 
+                                : "border border-outline-variant/30 bg-surface-container-low text-on-surface hover:bg-primary hover:text-white hover:border-primary"
+                            }`}
+                          >
+                            {rupiah(amt).replace("Rp ", "")}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1260,11 +1635,11 @@ export default function KasirPage() {
                   <div className="space-y-sm animate-in fade-in slide-in-from-top-1 duration-200 text-center">
                     <p className="text-label-md text-on-surface-variant">Silakan minta pelanggan scan QRIS berikut:</p>
                     {pengaturan.qris_image_url ? (
-                      <div className="flex justify-center p-md bg-white rounded-xl mx-auto border border-outline-variant/30 max-w-[200px]">
+                      <div className="flex justify-center p-md bg-white rounded-lg mx-auto border border-outline-variant/30 max-w-[200px]">
                         <img src={pengaturan.qris_image_url} alt="QRIS" className="max-w-full h-auto" />
                       </div>
                     ) : (
-                      <div className="p-md bg-error-container text-on-error-container rounded-xl text-label-md border border-error/20">
+                      <div className="p-md bg-error-container text-on-error-container rounded-lg text-label-md border border-error/20">
                         Admin belum mengunggah gambar QRIS. Hubungi admin.
                       </div>
                     )}
@@ -1297,7 +1672,7 @@ export default function KasirPage() {
                     </div>
                   </div>
                   {pelangganOpen && (
-                    <div className="absolute top-[100%] left-0 w-full mt-1 bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-lg z-20 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="absolute top-[100%] left-0 w-full mt-1 bg-surface-container-lowest rounded-lg border border-outline-variant/30 shadow-lg z-20 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                       <div className="p-2 border-b border-outline-variant/20">
                         <input
                           type="text" placeholder="Cari nama / HP..." value={pelangganSearch}
@@ -1337,7 +1712,7 @@ export default function KasirPage() {
 
               {/* Gunakan Poin */}
               {pengaturan.mode_member_aktif && pengaturan.member_bisa_tukar_diskon && selectedPelanggan && Number(selectedPelanggan.point) > 0 && (
-                <div className="flex items-center justify-between p-sm rounded-xl bg-tertiary-container/20 border border-tertiary/20">
+                <div className="flex items-center justify-between p-sm rounded-lg bg-tertiary-container/20 border border-tertiary/20">
                   <div>
                     <p className="text-label-md font-medium text-on-surface">Gunakan Poin</p>
                     <p className="text-label-sm text-on-surface-variant">Tukar {poinBisaDipakai} poin → hemat {rupiah(poinBisaDipakai * pengaturan.member_rasio_tukar_poin)}</p>
@@ -1349,8 +1724,37 @@ export default function KasirPage() {
                 </div>
               )}
 
+              {/* Tipe Pesanan & No Meja */}
+              {(pengaturan?.app_mode === 'resto' || pengaturan?.app_mode === 'cafe') && (
+                <div className="bg-surface-container-low p-sm rounded-lg border border-outline-variant/30 flex space-x-2">
+                  <div className="flex-1">
+                    <label className="block text-label-sm text-on-surface-variant mb-1 ml-1">Tipe Pesanan</label>
+                    <select
+                      value={tipePesanan}
+                      onChange={(e) => setTipePesanan(e.target.value)}
+                      className="w-full h-10 px-3 bg-surface rounded-lg text-body-sm text-on-surface border border-outline-variant focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="dine-in">Dine In (Makan di tempat)</option>
+                      <option value="takeaway">Takeaway (Bungkus)</option>
+                    </select>
+                  </div>
+                  {tipePesanan === 'dine-in' && (
+                    <div className="w-1/3">
+                      <label className="block text-label-sm text-on-surface-variant mb-1 ml-1">No Meja</label>
+                      <input
+                        type="text"
+                        placeholder="Meja 1"
+                        value={noMeja}
+                        onChange={(e) => setNoMeja(e.target.value)}
+                        className="w-full h-10 px-3 bg-surface rounded-lg text-body-sm text-on-surface border border-outline-variant focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Totals */}
-              <div className="bg-surface-container-low p-md rounded-xl border border-outline-variant/30 space-y-2">
+              <div className="bg-surface-container-low p-md rounded-lg border border-outline-variant/30 space-y-2">
                 <div className="flex justify-between items-center text-body-md text-on-surface-variant">
                   <span>Subtotal</span>
                   <span>{rupiah(totalCart)}</span>
@@ -1388,7 +1792,7 @@ export default function KasirPage() {
                 {metode === "tunai" && kembalian !== null && (
                   <div className="flex justify-between items-center mt-1">
                     <span className="text-label-md font-bold text-secondary">Kembalian</span>
-                    <span className="text-title-md font-bold text-secondary bg-secondary-container px-2 py-1 rounded-md">
+                    <span className="text-title-md font-bold text-on-secondary bg-secondary px-2 py-1 rounded-md">
                       {rupiah(kembalian)}
                     </span>
                   </div>
@@ -1397,38 +1801,40 @@ export default function KasirPage() {
 
               {/* Toast */}
               {toast && (
-                <div className={`p-sm rounded-lg text-label-md text-center animate-in fade-in slide-in-from-bottom-2 ${toast.type === "error" ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"}`}>
+                <div className={`p-sm rounded-lg text-label-md text-center shadow-sm animate-in fade-in slide-in-from-bottom-2 ${toast.type === "error" ? "bg-error text-on-error" : "bg-secondary text-on-secondary"}`}>
                   {toast.msg}
                 </div>
               )}
 
-              {/* Checkout Button */}
-              <button
-                type="submit"
-                disabled={submitting || totalCart === 0 || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))}
-                className={`w-full h-14 rounded-xl text-title-md font-bold flex justify-center items-center gap-sm shadow-md transition-all ${
-                  submitting || totalCart === 0 || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))
-                    ? "bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70"
-                    : "bg-primary text-on-primary hover:shadow-lg hover:opacity-90 active:scale-95"
-                }`}
-              >
-                {submitting ? (
-                  <>
-                    <span className="w-5 h-5 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
-                    Memproses...
-                  </>
-                ) : (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId)) ? (
-                  <>
-                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>warning</span>
-                    Pilih {pengaturan?.mode_cabang_aktif ? "Cabang & " : ""}Kasir
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                    Proses Transaksi
-                  </>
-                )}
-              </button>
+              {/* Action Buttons */}
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={submitting || totalCart === 0 || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))}
+                  className={`w-full h-14 rounded-lg text-title-md font-bold flex justify-center items-center gap-sm shadow-md transition-all ${
+                    submitting || totalCart === 0 || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))
+                      ? "bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70"
+                      : "bg-primary text-on-primary hover:shadow-lg hover:opacity-90 active:scale-95"
+                  }`}
+                >
+                  {submitting ? (
+                    <>
+                      <LoadingDots size="sm" />
+                      Memproses...
+                    </>
+                  ) : (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId)) ? (
+                    <>
+                      <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>warning</span>
+                      Pilih {pengaturan?.mode_cabang_aktif ? "Cabang & " : ""}Kasir
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
+                      Proses Transaksi
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         </div>
@@ -1446,8 +1852,16 @@ export default function KasirPage() {
         isOpen={successModal}
         onClose={handleCloseSuccess}
         onPrint={handlePrintStruk}
-        lastTx={lastTx}
-        message="Transaksi berhasil disimpan!"
+        transaction={lastTx}
+        message={lastTx?.metode === "tunai" ? "Transaksi Tunai Berhasil!" : "Transaksi Non-Tunai Berhasil!"}
+        pengaturan={pengaturan}
+      />
+
+      <BarcodeScannerModal
+        isOpen={barcodeScannerOpen}
+        onClose={() => setBarcodeScannerOpen(false)}
+        products={products}
+        onAddToCart={addScannedToCart}
       />
 
       {/* ── PRINT AREA untuk Success Modal (hidden on screen) ── */}
@@ -1476,6 +1890,9 @@ export default function KasirPage() {
               }}>{(lastTx.namaToko || "Toko Senin").toUpperCase()}</h1>
               {lastTx.namaCabang && <p style={{ fontWeight: "bold", margin: "2px 0" }}>{lastTx.namaCabang}</p>}
               <p style={{ marginTop: "6px", margin: "6px 0 2px" }}>Order: #{lastTx.orderNumber}</p>
+              {(pengaturan?.app_mode === 'resto' || pengaturan?.app_mode === 'cafe') && (
+                <p style={{ margin: "2px 0 6px" }}>No Meja: {lastTx.noMeja || "--"}</p>
+              )}
             </div>
 
             {lastTx.items?.map((item, idx) => (
@@ -1555,8 +1972,10 @@ export default function KasirPage() {
               fontSize: "11px", 
               opacity: "0.7" 
             }}>
-              <p style={{ margin: "4px 0" }}>— Terima kasih sudah berbelanja —</p>
-              <p style={{ margin: "4px 0" }}>Barang yang sudah dibeli tidak dapat dikembalikan</p>
+              <p style={{ margin: "4px 0" }}>{pengaturan?.catatan_struk || "— Terima kasih sudah berbelanja —"}</p>
+              {(pengaturan?.struk_footer || "Barang yang sudah dibeli tidak dapat dikembalikan") !== "-" && (
+                <p style={{ margin: "4px 0" }}>{pengaturan?.struk_footer || "Barang yang sudah dibeli tidak dapat dikembalikan"}</p>
+              )}
             </div>
           </div>
         </div>

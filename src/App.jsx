@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import TopNav from "./components/TopNav";
 import SideNav from "./components/SideNav";
@@ -14,6 +14,8 @@ import ManajemenBankPage from "./pages/ManajemenBankPage";
 import ManajemenCabangPage from "./pages/ManajemenCabangPage";
 import ManajemenPelangganPage from "./pages/ManajemenPelangganPage";
 import LoginPage from "./pages/LoginPage";
+import LisensiPage from "./pages/LisensiPage";
+import DapurPage from "./pages/DapurPage";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
 function MainApp() {
@@ -45,7 +47,12 @@ function MainApp() {
         <Route path="/manajemen-bank" element={<ManajemenBankPage />} />
         <Route path="/manajemen-cabang" element={<ManajemenCabangPage />} />
         <Route path="/manajemen-pelanggan" element={<ManajemenPelangganPage />} />
+        <Route path="/lisensi" element={<LisensiPage />} />
+        <Route path="/dapur" element={<DapurPage />} />
         <Route path="/pengaturan" element={<PengaturanPage />} />
+        
+        {/* Redirect sembarang URL (atau /login jika sudah login) kembali ke Dashboard */}
+        <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </div>
   );

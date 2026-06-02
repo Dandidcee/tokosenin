@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { rupiah } from "../config";
-import { supabase } from "../lib/supabase";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import AlertModal from "./AlertModal";
+import api from "../lib/axios";
+import LoadingDots from "../components/LoadingDots";
 
 export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
   const [step, setStep] = useState(1); // 1: Input, 2: Konfirmasi
@@ -42,18 +43,19 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
   }, [isOpen, kasir]);
 
   const loadBankList = async () => {
-    const { data } = await supabase
-      .from("bank_account")
-      .select("*")
-      .eq("aktif", true)
-      .order("nama_bank");
-    if (data) {
-      setBankList(data);
-      const initialTransfer = {};
-      data.forEach(bank => {
-        initialTransfer[bank.nama_bank] = "";
-      });
-      setTransferInput(initialTransfer);
+    try {
+      const { data } = await api.get("/bank");
+      if (data) {
+        const activeBanks = data.filter(b => b.aktif);
+        setBankList(activeBanks);
+        const initialTransfer = {};
+        activeBanks.forEach(bank => {
+          initialTransfer[bank.nama_bank] = "";
+        });
+        setTransferInput(initialTransfer);
+      }
+    } catch (err) {
+      console.error("Failed to load bank list:", err);
     }
   };
 
@@ -63,18 +65,17 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
       const shiftMulaiStr = localStorage.getItem(`shift_mulai_${kasir.id}`);
       const shiftMulai = shiftMulaiStr ? new Date(shiftMulaiStr) : new Date();
 
-      let query = supabase
-        .from("transaksi")
-        .select("*")
-        .gte("created_at", shiftMulai.toISOString());
+      const params = new URLSearchParams();
+      params.append("limit", "10000");
+      params.append("from", shiftMulai.toISOString());
 
       if (kasir.role === "kasir") {
-        query = query.eq("nama_kasir", kasir.nama_lengkap);
+        params.append("nama_kasir", kasir.nama_lengkap);
       } else if (kasir.role === "admin" && kasir.cabang_id) {
-        query = query.eq("cabang_id", kasir.cabang_id);
+        params.append("cabang_id", kasir.cabang_id);
       }
 
-      const { data: transaksi } = await query;
+      const { data: transaksi } = await api.get(`/transactions?${params.toString()}`);
 
       if (transaksi) {
         const tunai = transaksi.filter(t => t.metode_pembayaran === "tunai");
@@ -248,13 +249,11 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
   const handleSubmit = async () => {
     setSaving(true);
     try {
-      // Simpan ke database
-      const { error } = await supabase.from("shift_rekap").insert([{
-        kasir_id: kasir.id,
-        nama_kasir: kasir.nama_lengkap,
-        cabang_id: kasir.cabang_id,
-        nama_cabang: kasir.cabang?.nama || null,
-        shift_mulai: shiftData.shiftMulai,
+      const shiftId = localStorage.getItem(`shift_id_${kasir.id}`);
+      if (!shiftId) throw new Error("Shift ID tidak ditemukan. Harap pastikan Anda telah menekan 'Mulai Shift'.");
+
+      // Simpan ke database via API PUT /shift/:id
+      await api.put(`/shift/${shiftId}`, {
         shift_selesai: new Date(),
         total_transaksi: shiftData.totalTransaksi,
         total_penjualan: shiftData.totalPenjualan,
@@ -276,9 +275,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
         })),
         total_selisih: totalSelisih,
         catatan: catatan || null
-      }]);
-
-      if (error) throw error;
+      });
 
       // Generate PDF
       generatePDF();
@@ -309,7 +306,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-surface w-full max-w-sm sm:max-w-2xl lg:max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] animate-in zoom-in-95 duration-200">
+      <div className="bg-surface w-full max-w-sm sm:max-w-2xl lg:max-w-3xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="bg-primary text-on-primary p-md flex items-center justify-between shrink-0">
           <div className="flex items-center gap-sm">
@@ -334,14 +331,14 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
         <div className="flex-1 overflow-y-auto p-md">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-16">
-              <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
+              <LoadingDots size="lg" className="text-primary my-4 mx-auto" />
               <p className="text-body-md text-on-surface-variant">Memuat data shift...</p>
             </div>
           ) : step === 1 ? (
             // STEP 1: Input Saldo
             <div className="space-y-md">
               {/* Info Shift */}
-              <div className="bg-secondary-container/20 rounded-xl p-md border-l-4 border-secondary">
+              <div className="bg-secondary-container/20 rounded-lg p-md border-l-4 border-secondary">
                 <p className="text-label-sm text-on-surface-variant">Durasi Shift</p>
                 <p className="text-body-md text-on-surface font-bold">
                   {shiftData.shiftMulai && new Date(shiftData.shiftMulai).toLocaleString("id-ID", {
@@ -358,7 +355,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
 
               {/* Input Tunai */}
               {shiftData.tunaiTotal > 0 && (
-                <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/20">
+                <div className="bg-surface-container-lowest rounded-lg p-md border border-outline-variant/20">
                   <div className="flex items-center justify-between mb-sm">
                     <h3 className="text-headline-sm text-on-surface flex items-center gap-xs">
                       <span className="material-symbols-outlined text-primary">payments</span>
@@ -393,7 +390,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
 
               {/* Input QRIS */}
               {shiftData.qrTotal > 0 && (
-                <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/20">
+                <div className="bg-surface-container-lowest rounded-lg p-md border border-outline-variant/20">
                   <div className="flex items-center justify-between mb-sm">
                     <h3 className="text-headline-sm text-on-surface flex items-center gap-xs">
                       <span className="material-symbols-outlined text-primary">qr_code_2</span>
@@ -428,7 +425,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
 
               {/* Input Transfer per Bank */}
               {Object.keys(shiftData.transferPerBank).length > 0 && (
-                <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/20">
+                <div className="bg-surface-container-lowest rounded-lg p-md border border-outline-variant/20">
                   <h3 className="text-headline-sm text-on-surface mb-sm flex items-center gap-xs">
                     <span className="material-symbols-outlined text-primary">account_balance</span>
                     Transfer Bank
@@ -499,14 +496,14 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-xl text-label-md font-bold hover:bg-surface-container transition-all"
+                  className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container transition-all"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="flex-1 h-12 bg-secondary text-on-secondary rounded-xl text-label-md font-bold flex items-center justify-center gap-xs shadow-sm hover:shadow-md hover:opacity-90 transition-all"
+                  className="flex-1 h-12 bg-secondary text-on-secondary rounded-lg text-label-md font-bold flex items-center justify-center gap-xs shadow-sm hover:shadow-md hover:opacity-90 transition-all"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>arrow_forward</span>
                   <span className="hidden sm:inline">Lanjut ke Konfirmasi</span>
@@ -532,7 +529,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
               </div>
 
               {/* Ringkasan */}
-              <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/20">
+              <div className="bg-surface-container-lowest rounded-lg p-md border border-outline-variant/20">
                 <h3 className="text-headline-sm text-on-surface mb-md font-bold">Ringkasan Tutup Shift</h3>
                 
                 <div className="space-y-sm">
@@ -625,7 +622,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
                   type="button"
                   onClick={() => setStep(1)}
                   disabled={saving}
-                  className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-xl text-label-md font-bold hover:bg-surface-container transition-all disabled:opacity-50 flex items-center justify-center gap-xs"
+                  className="flex-1 h-12 border-2 border-outline-variant text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container transition-all disabled:opacity-50 flex items-center justify-center gap-xs"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>arrow_back</span>
                   Kembali
@@ -634,11 +631,11 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
                   type="button"
                   onClick={handleSubmit}
                   disabled={saving}
-                  className="flex-1 h-12 bg-error text-on-error rounded-xl text-label-md font-bold flex items-center justify-center gap-xs shadow-sm hover:shadow-md hover:opacity-90 transition-all disabled:opacity-50"
+                  className="flex-1 h-12 bg-error text-on-error rounded-lg text-label-md font-bold flex items-center justify-center gap-xs shadow-sm hover:shadow-md hover:opacity-90 transition-all disabled:opacity-50"
                 >
                   {saving ? (
                     <>
-                      <span className="w-5 h-5 border-2 border-on-error border-t-transparent rounded-full animate-spin"></span>
+                      <LoadingDots size="sm" />
                       <span className="hidden sm:inline">Memproses...</span>
                       <span className="sm:hidden">Proses...</span>
                     </>

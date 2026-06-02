@@ -74,27 +74,27 @@ export default function MobileCartModal({
       {/* Modal Content - Centered */}
       <div 
         ref={modalRef}
-        className="bg-surface w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+        className="bg-surface w-full max-w-md rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
       >
         {/* Header */}
-        <div className="bg-primary text-on-primary p-md flex items-center justify-between shrink-0">
+        <div className="p-md flex items-center justify-between shrink-0 border-b border-outline-variant/20 bg-surface-container-lowest">
           <div className="flex items-center gap-sm">
-            <span className="material-symbols-outlined text-3xl">shopping_cart</span>
+            <span className="material-symbols-outlined text-primary text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>shopping_cart</span>
             <div>
-              <h2 className="text-headline-md font-bold">Keranjang Belanja</h2>
-              <p className="text-label-sm opacity-90">{cart.length} item</p>
+              <h2 className="text-title-lg md:text-headline-md font-bold text-on-surface">Keranjang</h2>
+              <p className="text-label-sm text-on-surface-variant font-medium">{cart.length} item</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-on-primary/10 transition-colors"
+            className="w-10 h-10 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"
           >
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-md space-y-md" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div className="flex-1 overflow-y-auto p-md space-y-md bg-surface-container-lowest" style={{ WebkitOverflowScrolling: 'touch' }}>
           {/* Cart Items */}
           <div className="space-y-sm">
             {cart.map((item, idx) => {
@@ -103,11 +103,11 @@ export default function MobileCartModal({
                 ? item.qty.toFixed(3).replace(/\.?0+$/, '') 
                 : item.qty;
               return (
-                <div key={idx} className="bg-surface-container-low p-sm rounded-xl flex items-start gap-sm border border-outline-variant/20">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-label-md font-semibold text-on-surface truncate">{item.nama}</p>
-                    <p className="text-label-sm text-on-surface-variant">
-                      {displayQty} {item.satuan} × {rupiah(item.harga)}
+                <div key={idx} className="bg-surface-container-lowest p-sm rounded-xl flex items-center gap-sm border border-outline-variant/20 shadow-sm">
+                  <div className="flex-1 min-w-0 pl-1">
+                    <p className="text-label-md font-bold text-on-surface truncate">{item.nama}</p>
+                    <p className="text-label-sm text-on-surface-variant mt-0.5">
+                      {rupiah(item.harga)} <span className="opacity-50">×</span> {displayQty} {item.satuan}
                     </p>
                   {item.catatan && (
                     <p className="text-label-sm text-primary mt-xs italic">"{item.catatan}"</p>
@@ -117,7 +117,7 @@ export default function MobileCartModal({
                   <p className="text-label-md font-bold text-primary whitespace-nowrap">{rupiah(item.subtotal)}</p>
                   <button
                     onClick={() => onRemoveItem(idx)}
-                    className="w-8 h-8 flex items-center justify-center rounded-full bg-error/10 text-error hover:bg-error hover:text-on-error transition-all active:scale-95 border border-error/20"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-surface-container-high text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-all active:scale-95 border border-outline-variant/30"
                     title="Hapus item"
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>delete</span>
@@ -140,7 +140,7 @@ export default function MobileCartModal({
 
               if (methods.length === 0) {
                 return (
-                  <div className="py-md text-center text-error bg-error-container/20 rounded-xl border border-error-container">
+                  <div className="py-md text-center text-error bg-error-container/20 rounded-lg border border-error-container">
                     Metode pembayaran belum dikonfigurasi.
                   </div>
                 );
@@ -158,7 +158,7 @@ export default function MobileCartModal({
                       key={id}
                       type="button"
                       onClick={() => onChangeMetode(id)}
-                      className={`relative flex flex-col items-center justify-center gap-xs py-sm rounded-xl border-2 font-semibold transition-all duration-200 active:scale-95 ${
+                      className={`relative flex flex-col items-center justify-center gap-xs py-sm rounded-lg border-2 font-semibold transition-all duration-200 active:scale-95 ${
                         metode === id
                           ? "bg-primary border-primary text-on-primary shadow-md scale-[1.02]"
                           : "bg-surface-container-lowest border-outline-variant/40 text-on-surface-variant"
@@ -199,23 +199,34 @@ export default function MobileCartModal({
                 <button 
                   type="button" 
                   onClick={onUangPas} 
-                  className="absolute right-1 top-1/2 -translate-y-1/2 px-sm py-xs bg-primary-container text-on-primary-container text-label-sm rounded-lg font-bold hover:bg-primary hover:text-on-primary transition-colors"
+                  className={`absolute right-1 top-1/2 -translate-y-1/2 px-sm py-[4px] text-label-sm font-bold rounded-md transition-colors ${
+                    String(jumlahUang) === String(totalCart)
+                      ? "bg-primary text-white shadow-sm"
+                      : "bg-secondary/10 text-secondary hover:bg-primary hover:text-white"
+                  }`}
                 >
-                  Pas
+                  Uang Pas
                 </button>
               </div>
               {/* Quick Amounts */}
               <div className="flex gap-sm">
-                {QUICK_AMOUNTS.map((amt) => (
-                  <button 
-                    key={amt} 
-                    type="button" 
-                    onClick={() => handleQuickAmount(amt)} 
-                    className="flex-1 py-sm border border-outline-variant/30 bg-surface-container-low text-label-sm rounded-lg hover:bg-primary-container hover:text-on-primary-container hover:border-primary/50 transition-colors font-medium"
-                  >
-                    {rupiah(amt).replace("Rp ", "")}
-                  </button>
-                ))}
+                {QUICK_AMOUNTS.map((amt) => {
+                  const isSelected = String(jumlahUang) === String(amt);
+                  return (
+                    <button 
+                      key={amt} 
+                      type="button" 
+                      onClick={() => handleQuickAmount(amt)} 
+                      className={`flex-1 py-[6px] text-label-sm font-bold rounded-lg transition-colors ${
+                        isSelected 
+                          ? "bg-primary text-white shadow-sm" 
+                          : "border border-outline-variant/30 bg-surface-container-low text-on-surface hover:bg-primary hover:text-white hover:border-primary"
+                      }`}
+                    >
+                      {rupiah(amt).replace("Rp ", "")}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -245,11 +256,11 @@ export default function MobileCartModal({
             <div className="space-y-sm animate-in fade-in slide-in-from-top-1 duration-200 text-center">
               <p className="text-label-md text-on-surface-variant">Silakan minta pelanggan scan QRIS berikut:</p>
               {qrisImageUrl ? (
-                <div className="flex justify-center p-md bg-white rounded-xl mx-auto border border-outline-variant/30 max-w-[200px]">
+                <div className="flex justify-center p-md bg-white rounded-lg mx-auto border border-outline-variant/30 max-w-[200px]">
                   <img src={qrisImageUrl} alt="QRIS" className="max-w-full h-auto" />
                 </div>
               ) : (
-                <div className="p-md bg-error-container text-on-error-container rounded-xl text-label-md border border-error/20">
+                <div className="p-md bg-error-container text-on-error-container rounded-lg text-label-md border border-error/20">
                   Admin belum mengunggah gambar QRIS. Hubungi admin.
                 </div>
               )}
@@ -258,8 +269,8 @@ export default function MobileCartModal({
 
           {/* Toast */}
           {toast && (
-            <div className={`p-sm rounded-lg text-label-md text-center animate-in fade-in slide-in-from-bottom-2 ${
-              toast.type === "error" ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"
+            <div className={`p-sm rounded-lg text-label-md text-center shadow-sm animate-in fade-in slide-in-from-bottom-2 ${
+              toast.type === "error" ? "bg-error text-on-error" : "bg-secondary text-on-secondary"
             }`}>
               {toast.msg}
             </div>
@@ -287,9 +298,9 @@ export default function MobileCartModal({
               </span>
             </div>
             {metode === "tunai" && kembalian !== null && kembalian >= 0 && (
-              <div className="flex justify-between items-center bg-secondary-container/20 p-sm rounded-lg">
+              <div className="flex justify-between items-center mt-1">
                 <span className="text-label-md font-bold text-secondary">Kembalian</span>
-                <span className="text-label-lg font-bold text-secondary">
+                <span className="text-title-md font-bold text-on-secondary bg-secondary px-2 py-1 rounded-md">
                   {rupiah(kembalian)}
                 </span>
               </div>
@@ -315,7 +326,7 @@ export default function MobileCartModal({
               (metode === "tunai" && (!jumlahUang || bayar < totalCart)) ||
               (metode === "transfer" && !namaBank)
             }
-            className={`w-full h-12 rounded-xl text-label-md font-bold flex items-center justify-center gap-xs shadow-lg transition-all ${
+            className={`w-full h-12 rounded-lg text-label-md font-bold flex items-center justify-center gap-xs shadow-lg transition-all ${
               cart.length === 0 || 
               (isAdmin && ((modeCabangAktif && !adminCabangId) || !adminKasirId)) ||
               (metode === "tunai" && (!jumlahUang || bayar < totalCart)) ||

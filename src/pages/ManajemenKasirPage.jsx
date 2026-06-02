@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
-import { supabase } from "../lib/supabase";
+import api from "../lib/axios";
 import { useAuth } from "../context/AuthContext";
+import { fetchCabangList } from "../services/productService";
 import AlertModal from "../components/AlertModal";
 import ConfirmModal from "../components/ConfirmModal";
 import KasirFormModal from "../components/KasirFormModal";
+import LoadingDots from "../components/LoadingDots";
+import CustomDropdown from "../components/CustomDropdown";
 
 export default function ManajemenKasirPage() {
   const { kasir: currentUser } = useAuth();
@@ -37,14 +40,11 @@ export default function ManajemenKasirPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const { data: cabangData } = await supabase.from("cabang").select("*").order("nama");
+      const cabangData = await fetchCabangList();
       if (cabangData) setCabangList(cabangData);
 
-      const { data: kasirData } = await supabase
-        .from("kasir")
-        .select("id, nama_lengkap, username, role, cabang_id, cabang:cabang_id(nama)")
-        .order("nama_lengkap");
-      if (kasirData) setKasirList(kasirData);
+      const response = await api.get("/kasir");
+      if (response.data) setKasirList(response.data);
     } catch (err) {
       console.error("Error loading data:", err);
     } finally {
@@ -72,12 +72,7 @@ export default function ManajemenKasirPage() {
           updateData.password = form.password;
         }
 
-        const { error } = await supabase
-          .from("kasir")
-          .update(updateData)
-          .eq("id", editingId);
-
-        if (error) throw error;
+        await api.put(`/kasir/${editingId}`, updateData);
         setFormMsg({ type: "success", msg: "Kasir berhasil diupdate!" });
       } else {
         // Insert new kasir
@@ -87,15 +82,14 @@ export default function ManajemenKasirPage() {
           return;
         }
 
-        const { error } = await supabase.from("kasir").insert([{
+        await api.post("/kasir", {
           nama_lengkap: form.nama_lengkap.trim(),
           username: form.username.trim(),
           password: form.password,
           cabang_id: form.cabang_id || null,
           role: form.role
-        }]);
+        });
 
-        if (error) throw error;
         setFormMsg({ type: "success", msg: "Kasir berhasil ditambahkan!" });
       }
 
@@ -137,21 +131,21 @@ export default function ManajemenKasirPage() {
       message: `Yakin ingin menghapus akun kasir "${nama}"? Tindakan ini tidak dapat dibatalkan.`,
       type: "danger",
       onConfirm: async () => {
-        const { error } = await supabase.from("kasir").delete().eq("id", id);
-        if (error) {
-          setAlertModal({
-            isOpen: true,
-            title: "Gagal Menghapus",
-            message: `Gagal menghapus: ${error.message}`,
-            type: "error"
-          });
-        } else {
+        try {
+          await api.delete(`/kasir/${id}`);
           await loadData();
           setAlertModal({
             isOpen: true,
             title: "Berhasil",
             message: `Akun kasir "${nama}" berhasil dihapus.`,
             type: "success"
+          });
+        } catch (error) {
+          setAlertModal({
+            isOpen: true,
+            title: "Gagal Menghapus",
+            message: `Gagal menghapus: ${error.response?.data?.message || error.message}`,
+            type: "error"
           });
         }
       }
@@ -175,30 +169,44 @@ export default function ManajemenKasirPage() {
     <main className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-margin-page min-h-[100dvh]">
       {/* Header */}
       <section className="mb-lg">
-        <h2 className="text-headline-lg text-on-surface mb-xs">Manajemen Akun Kasir</h2>
-        <div className="bg-primary-container/20 border-l-4 border-primary p-md rounded-r-xl max-w-4xl">
-          <p className="text-body-lg text-primary">
-            Kelola akun kasir dan assign ke cabang.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">
+          {/* Aksen background dekoratif */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+          
+          <div className="relative z-10">
+            <h2 className="text-display-sm text-on-primary font-bold flex items-center gap-3 tracking-tight">
+              <span className="material-symbols-outlined text-on-primary text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>manage_accounts</span>
+              Manajemen Akun Kasir
+            </h2>
+            <p className="text-body-lg text-on-primary/80 mt-2 max-w-2xl leading-relaxed">
+              Kelola akun kasir dan tetapkan akses ke cabang yang sesuai.
+            </p>
+          </div>
         </div>
       </section>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-gutter mb-lg">
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-primary mb-xs block opacity-70">group</span>
+        <div className="bg-surface p-gutter rounded-2xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:-translate-y-1 hover:border-primary/30 transition-all duration-300">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-surface-container-high mb-sm text-primary">
+            <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>group</span>
+          </div>
           <p className="text-headline-md text-on-surface font-bold">{kasirList.length}</p>
-          <p className="text-label-sm text-on-surface-variant">Total Akun</p>
+          <p className="text-label-md text-on-surface-variant">Total Akun</p>
         </div>
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-secondary mb-xs block opacity-70">badge</span>
+        <div className="bg-surface p-gutter rounded-2xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:-translate-y-1 hover:border-primary/30 transition-all duration-300">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-surface-container-high mb-sm text-secondary">
+            <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>badge</span>
+          </div>
           <p className="text-headline-md text-on-surface font-bold">{kasirList.filter(k => k.role === "kasir").length}</p>
-          <p className="text-label-sm text-on-surface-variant">Kasir</p>
+          <p className="text-label-md text-on-surface-variant">Kasir</p>
         </div>
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-tertiary mb-xs block opacity-70">admin_panel_settings</span>
+        <div className="bg-surface p-gutter rounded-2xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:-translate-y-1 hover:border-primary/30 transition-all duration-300">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-surface-container-high mb-sm text-tertiary">
+            <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>admin_panel_settings</span>
+          </div>
           <p className="text-headline-md text-on-surface font-bold">{kasirList.filter(k => k.role === "admin").length}</p>
-          <p className="text-label-sm text-on-surface-variant">Admin</p>
+          <p className="text-label-md text-on-surface-variant">Admin</p>
         </div>
       </div>
 
@@ -206,20 +214,20 @@ export default function ManajemenKasirPage() {
       <div className="flex justify-end gap-sm mb-md">
         <button
           onClick={() => setShowForm(!showForm)}
-          className={`h-12 px-md rounded-xl text-label-md flex items-center gap-xs transition-all duration-200 active:scale-95 shadow-sm border-2 ${
+          className={`h-14 px-md rounded-xl text-label-md font-medium flex items-center gap-xs transition-all duration-300 shadow-sm ${
             showForm
-              ? "bg-surface-container-high text-on-surface-variant border-transparent hover:bg-surface-container-highest"
-              : "bg-primary text-on-primary border-primary hover:opacity-90 hover:shadow-md"
+              ? "bg-surface text-on-surface border border-outline-variant/30 hover:bg-surface-container-high"
+              : "bg-primary text-on-primary hover:shadow-md hover:scale-105"
           }`}
         >
           <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>{showForm ? "close" : "add"}</span>
-          {showForm ? "Tutup Form" : "Tambah Kasir"}
+          <span className="hidden sm:inline">{showForm ? "Tutup Form" : "Tambah Kasir"}</span>
         </button>
       </div>
 
       {/* Form - Desktop Only */}
       {showForm && (
-        <div className="hidden lg:block mb-md bg-surface-container-lowest border border-outline-variant/20 rounded-xl p-md shadow-sm">
+        <div className="hidden lg:block mb-md bg-surface border border-outline-variant/30 rounded-2xl p-md md:p-lg shadow-sm">
           <div className="flex items-center justify-between mb-md">
             <h3 className="text-headline-md text-primary flex items-center gap-xs">
               <span className="material-symbols-outlined">{editingId ? "edit" : "person_add"}</span>
@@ -275,31 +283,27 @@ export default function ManajemenKasirPage() {
               />
             </div>
 
-            <div className="space-y-xs">
+            <div className="space-y-xs relative z-[15]">
               <label className="text-label-md text-on-surface-variant block">Cabang</label>
-              <select
-                value={form.cabang_id}
-                onChange={(e) => setForm({ ...form, cabang_id: e.target.value })}
-                className={inputCls}
-              >
-                <option value="">Tidak Ada Cabang</option>
-                {cabangList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nama}</option>
-                ))}
-              </select>
+              <CustomDropdown
+                placeholder="Pilih Cabang"
+                options={cabangList.map(c => ({ value: String(c.id), label: c.nama }))}
+                value={String(form.cabang_id || "")}
+                onChange={(val) => setForm({ ...form, cabang_id: val })}
+              />
             </div>
 
-            <div className="space-y-xs">
+            <div className="space-y-xs relative z-10">
               <label className="text-label-md text-on-surface-variant block">Role *</label>
-              <select
-                required
+              <CustomDropdown
+                placeholder="Pilih Role"
+                options={[
+                  { value: "kasir", label: "Kasir" },
+                  { value: "admin", label: "Admin" }
+                ]}
                 value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className={inputCls}
-              >
-                <option value="kasir">Kasir</option>
-                <option value="admin">Admin</option>
-              </select>
+                onChange={(val) => setForm({ ...form, role: val })}
+              />
             </div>
 
             {formMsg && (
@@ -314,7 +318,7 @@ export default function ManajemenKasirPage() {
               <button
                 type="submit"
                 disabled={saving || !form.nama_lengkap.trim() || !form.username.trim() || (!editingId && !form.password.trim())}
-                className="w-full h-12 bg-primary text-on-primary rounded-xl text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full h-12 bg-primary text-on-primary rounded-lg text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {saving ? (
                   <>
@@ -336,27 +340,29 @@ export default function ManajemenKasirPage() {
       )}
 
       {/* Table */}
-      <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 overflow-hidden">
-        <div className="p-md bg-surface-container border-b border-outline-variant/20 flex items-center justify-between">
-          <h3 className="text-headline-md text-on-surface">Daftar Akun Kasir</h3>
-          <span className="text-label-sm text-on-surface-variant">{kasirList.length} akun</span>
+      <div className="bg-surface rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
+        <div className="p-gutter bg-surface-container-lowest border-b border-outline-variant/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-title-lg text-on-surface font-bold">Daftar Akun Kasir</h3>
+            <p className="text-body-md text-on-surface-variant mt-1">{kasirList.length} akun terdaftar</p>
+          </div>
         </div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-16 text-on-surface-variant opacity-50">
-            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
+            <LoadingDots size="lg" className="text-primary my-4 mx-auto" />
             <p className="text-body-md">Memuat data...</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full text-left border-collapse min-w-[600px]">
               <thead>
-                <tr className="border-b border-outline-variant/20 bg-surface-container-low">
-                  <th className="text-label-md text-on-surface-variant text-left px-md py-sm">Nama</th>
-                  <th className="text-label-md text-on-surface-variant text-left px-md py-sm">Username</th>
-                  <th className="text-label-md text-on-surface-variant text-center px-md py-sm">Role</th>
-                  <th className="text-label-md text-on-surface-variant text-left px-md py-sm">Cabang</th>
-                  <th className="text-label-md text-on-surface-variant text-center px-md py-sm">Aksi</th>
+                <tr className="bg-surface-container-lowest border-b border-outline-variant/30 text-label-sm uppercase tracking-wider text-on-surface-variant">
+                  <th className="px-md py-sm">Nama</th>
+                  <th className="px-md py-sm">Username</th>
+                  <th className="text-center px-md py-sm">Role</th>
+                  <th className="px-md py-sm">Cabang</th>
+                  <th className="text-center px-md py-sm w-[150px]">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -386,7 +392,7 @@ export default function ManajemenKasirPage() {
                       <div className="flex items-center justify-center gap-xs">
                         <button
                           onClick={() => handleEdit(k)}
-                          className="w-8 h-8 flex items-center justify-center text-primary hover:bg-primary-container rounded-lg transition-all"
+                          className="w-10 h-10 flex items-center justify-center text-primary bg-primary/10 hover:bg-primary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                           title="Edit"
                         >
                           <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>edit</span>
@@ -394,7 +400,7 @@ export default function ManajemenKasirPage() {
                         {k.id !== currentUser?.id && (
                           <button
                             onClick={() => handleDelete(k.id, k.nama_lengkap)}
-                            className="w-8 h-8 flex items-center justify-center text-error hover:bg-error-container rounded-lg transition-all"
+                            className="w-10 h-10 flex items-center justify-center text-error bg-error/10 hover:bg-error hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                             title="Hapus"
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>delete</span>

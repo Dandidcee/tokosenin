@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { supabase } from "../lib/supabase";
+import api from "../lib/axios";
 import { useAuth } from "../context/AuthContext";
 import AlertModal from "../components/AlertModal";
 import ConfirmModal from "../components/ConfirmModal";
+import LoadingDots from "../components/LoadingDots";
 
 export default function ManajemenBankPage() {
   const { kasir } = useAuth();
@@ -34,13 +35,8 @@ export default function ManajemenBankPage() {
   const loadBanks = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("bank_account")
-        .select("*")
-        .order("nama_bank");
-      
-      if (error) throw error;
-      setBanks(data || []);
+      const response = await api.get("/bank");
+      setBanks(response.data.data || response.data || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -56,39 +52,29 @@ export default function ManajemenBankPage() {
     try {
       if (editingId) {
         // Update
-        const { error } = await supabase
-          .from("bank_account")
-          .update({
-            nama_bank: form.nama_bank.trim(),
-            nomor_rekening: form.nomor_rekening.trim(),
-            atas_nama: form.atas_nama.trim(),
-            aktif: form.aktif
-          })
-          .eq("id", editingId);
-
-        if (error) throw error;
+        await api.put(`/bank/${editingId}`, {
+          nama_bank: form.nama_bank.trim(),
+          nomor_rekening: form.nomor_rekening.trim(),
+          atas_nama: form.atas_nama.trim(),
+          aktif: form.aktif
+        });
         setFormMsg({ type: "success", msg: "Bank berhasil diupdate!" });
       } else {
         // Insert
-        const { error } = await supabase
-          .from("bank_account")
-          .insert([{
-            nama_bank: form.nama_bank.trim(),
-            nomor_rekening: form.nomor_rekening.trim(),
-            atas_nama: form.atas_nama.trim(),
-            aktif: form.aktif
-          }]);
-
-        if (error) throw error;
+        await api.post("/bank", {
+          nama_bank: form.nama_bank.trim(),
+          nomor_rekening: form.nomor_rekening.trim(),
+          atas_nama: form.atas_nama.trim(),
+          aktif: form.aktif
+        });
         setFormMsg({ type: "success", msg: "Bank berhasil ditambahkan!" });
       }
 
       setForm({ nama_bank: "", nomor_rekening: "", atas_nama: "", aktif: true });
       setEditingId(null);
       await loadBanks();
-      // Form tetap terbuka, user bisa tutup manual atau tambah bank lagi
     } catch (err) {
-      setFormMsg({ type: "error", msg: err.message });
+      setFormMsg({ type: "error", msg: err.response?.data?.message || err.message });
     } finally {
       setSaving(false);
     }
@@ -121,12 +107,7 @@ export default function ManajemenBankPage() {
       type: "danger",
       onConfirm: async () => {
         try {
-          const { error } = await supabase
-            .from("bank_account")
-            .delete()
-            .eq("id", id);
-
-          if (error) throw error;
+          await api.delete(`/bank/${id}`);
           await loadBanks();
           setAlertModal({
             isOpen: true,
@@ -138,7 +119,7 @@ export default function ManajemenBankPage() {
           setAlertModal({
             isOpen: true,
             title: "Gagal Menghapus",
-            message: `Gagal menghapus: ${err.message}`,
+            message: `Gagal menghapus: ${err.response?.data?.message || err.message}`,
             type: "error"
           });
         }
@@ -148,18 +129,13 @@ export default function ManajemenBankPage() {
 
   const handleToggleAktif = async (bank) => {
     try {
-      const { error } = await supabase
-        .from("bank_account")
-        .update({ aktif: !bank.aktif })
-        .eq("id", bank.id);
-
-      if (error) throw error;
+      await api.put(`/bank/${bank.id}`, { aktif: !bank.aktif });
       await loadBanks();
     } catch (err) {
       setAlertModal({
         isOpen: true,
         title: "Gagal Mengubah Status",
-        message: `Gagal mengubah status: ${err.message}`,
+        message: `Gagal mengubah status: ${err.response?.data?.message || err.message}`,
         type: "error"
       });
     }
@@ -183,67 +159,81 @@ export default function ManajemenBankPage() {
     <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh]">
       {/* Header */}
       <section className="mb-lg">
-        <h2 className="text-headline-lg text-on-surface mb-xs">Manajemen Bank Account</h2>
-        <div className="bg-primary-container/20 border-l-4 border-primary p-md rounded-r-xl max-w-4xl">
-          <p className="text-body-md sm:text-body-lg text-primary break-words">
-            Kelola daftar rekening bank yang digunakan untuk transaksi transfer.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">
+          {/* Aksen background dekoratif */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+          
+          <div className="relative z-10">
+            <h2 className="text-display-sm text-on-primary font-bold flex items-center gap-3 tracking-tight">
+              <span className="material-symbols-outlined text-on-primary text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>account_balance</span>
+              Manajemen Bank
+            </h2>
+            <p className="text-body-lg text-on-primary/80 mt-2 max-w-2xl leading-relaxed">
+              Kelola daftar rekening bank yang digunakan.
+            </p>
+          </div>
         </div>
       </section>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-gutter mb-lg">
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-primary mb-xs block opacity-70">account_balance</span>
+        <div className="bg-surface p-gutter rounded-2xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:-translate-y-1 hover:border-primary/30 transition-all duration-300">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-surface-container-high mb-sm text-primary">
+            <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>account_balance</span>
+          </div>
           <p className="text-headline-md text-on-surface font-bold">{banks.length}</p>
-          <p className="text-label-sm text-on-surface-variant">Total Bank</p>
+          <p className="text-label-md text-on-surface-variant">Total Bank</p>
         </div>
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-secondary mb-xs block opacity-70">check_circle</span>
+        <div className="bg-surface p-gutter rounded-2xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:-translate-y-1 hover:border-primary/30 transition-all duration-300">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-surface-container-high mb-sm text-secondary">
+            <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
+          </div>
           <p className="text-headline-md text-on-surface font-bold">{banks.filter(b => b.aktif).length}</p>
-          <p className="text-label-sm text-on-surface-variant">Bank Aktif</p>
+          <p className="text-label-md text-on-surface-variant">Bank Aktif</p>
         </div>
-        <div className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-          <span className="material-symbols-outlined text-3xl text-on-surface-variant mb-xs block opacity-70">cancel</span>
+        <div className="bg-surface p-gutter rounded-2xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:-translate-y-1 hover:border-primary/30 transition-all duration-300">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-surface-container-high mb-sm text-on-surface-variant">
+            <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>cancel</span>
+          </div>
           <p className="text-headline-md text-on-surface font-bold">{banks.filter(b => !b.aktif).length}</p>
-          <p className="text-label-sm text-on-surface-variant">Bank Nonaktif</p>
+          <p className="text-label-md text-on-surface-variant">Bank Nonaktif</p>
         </div>
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-sm mb-md">
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className={`h-12 px-md rounded-xl text-label-md flex items-center justify-center gap-xs transition-all duration-200 active:scale-95 shadow-sm border-2 ${
-            showForm
-              ? "bg-surface-container-high text-on-surface-variant border-transparent hover:bg-surface-container-highest"
-              : "bg-primary text-on-primary border-primary hover:opacity-90 hover:shadow-md"
-          }`}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>{showForm ? "close" : "add"}</span>
-          {showForm ? "Tutup Form" : editingId ? "Edit Bank" : "Tambah Bank"}
-        </button>
+      <div className="flex flex-col sm:flex-row justify-end gap-sm mb-md">
         <button
           onClick={loadBanks}
-          className="h-12 px-md border-2 border-primary text-primary rounded-xl text-label-md flex items-center justify-center gap-xs hover:bg-primary/5 transition-all duration-200 active:scale-95 shadow-sm bg-surface-container-lowest"
+          className="h-14 px-md border border-outline-variant/30 bg-surface text-primary rounded-xl text-label-md font-medium flex items-center justify-center gap-xs hover:bg-surface-container-highest transition-all duration-300 shadow-sm"
         >
           <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>refresh</span>
           <span className="hidden sm:inline">Refresh</span>
+        </button>
+        <button
+          onClick={() => setShowForm(!showForm)}
+          className={`h-14 px-md rounded-xl text-label-md font-medium flex items-center justify-center gap-xs transition-all duration-300 shadow-sm ${
+            showForm
+              ? "bg-surface text-on-surface border border-outline-variant/30 hover:bg-surface-container-high"
+              : "bg-primary text-on-primary hover:shadow-md hover:scale-105"
+          }`}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>{showForm ? "close" : "add"}</span>
+          <span className="hidden sm:inline">{showForm ? "Tutup Form" : editingId ? "Edit Bank" : "Tambah Bank"}</span>
         </button>
       </div>
 
       {/* Form */}
       {showForm && (
-        <div className="mb-md bg-surface-container-lowest border border-outline-variant/20 rounded-xl p-md shadow-sm field-enter">
+        <div className="mb-md bg-surface border border-outline-variant/30 rounded-2xl p-md md:p-lg shadow-sm field-enter">
           <div className="flex items-center justify-between mb-md">
-            <h3 className="text-headline-md text-primary flex items-center gap-xs">
+            <h3 className="text-title-lg text-on-surface font-bold flex items-center gap-xs">
               <span className="material-symbols-outlined">{editingId ? "edit" : "add_circle"}</span>
               {editingId ? "Edit Bank Account" : "Tambah Bank Account Baru"}
             </h3>
             {editingId && (
               <button
                 onClick={handleCancelEdit}
-                className="text-label-md text-on-surface-variant hover:text-on-surface flex items-center gap-xs"
+                className="text-label-md text-on-surface-variant hover:text-on-surface flex items-center gap-xs p-2 rounded-full hover:bg-surface-container-highest"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>close</span>
                 Batal Edit
@@ -318,11 +308,11 @@ export default function ManajemenBankPage() {
               <button
                 type="submit"
                 disabled={saving || !form.nama_bank.trim() || !form.nomor_rekening.trim() || !form.atas_nama.trim()}
-                className="w-full h-12 bg-primary text-on-primary rounded-xl text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                className="w-full h-14 bg-primary text-on-primary rounded-xl text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 {saving ? (
                   <>
-                    <span className="w-5 h-5 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
+                    <LoadingDots size="sm" />
                     {editingId ? "Mengupdate..." : "Menyimpan..."}
                   </>
                 ) : (
@@ -340,15 +330,17 @@ export default function ManajemenBankPage() {
       )}
 
       {/* Table */}
-      <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 overflow-hidden">
-        <div className="p-md bg-surface-container border-b border-outline-variant/20 flex items-center justify-between">
-          <h3 className="text-headline-md text-on-surface">Daftar Bank Account</h3>
-          <span className="text-label-sm text-on-surface-variant">{banks.length} bank</span>
+      <div className="bg-surface rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
+        <div className="p-gutter bg-surface-container-lowest border-b border-outline-variant/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-title-lg text-on-surface font-bold">Daftar Bank Account</h3>
+            <p className="text-body-md text-on-surface-variant mt-1">{banks.length} akun terdaftar</p>
+          </div>
         </div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-16 text-on-surface-variant opacity-50">
-            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
+            <LoadingDots size="lg" className="text-primary my-4 mx-auto" />
             <p className="text-body-md">Memuat data bank...</p>
           </div>
         ) : error ? (
@@ -363,19 +355,19 @@ export default function ManajemenBankPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full text-left border-collapse min-w-[600px]">
               <thead>
-                <tr className="border-b border-outline-variant/20 bg-surface-container-low">
-                  <th className="text-label-md text-on-surface-variant text-left px-md py-sm">Nama Bank</th>
-                  <th className="text-label-md text-on-surface-variant text-left px-md py-sm">Nomor Rekening</th>
-                  <th className="text-label-md text-on-surface-variant text-left px-md py-sm">Atas Nama</th>
-                  <th className="text-label-md text-on-surface-variant text-center px-md py-sm">Status</th>
-                  <th className="text-label-md text-on-surface-variant text-center px-md py-sm">Aksi</th>
+                <tr className="bg-surface-container-lowest border-b border-outline-variant/30 text-label-sm uppercase tracking-wider text-on-surface-variant">
+                  <th className="px-md py-sm">Nama Bank</th>
+                  <th className="px-md py-sm">Nomor Rekening</th>
+                  <th className="px-md py-sm">Atas Nama</th>
+                  <th className="text-center px-md py-sm">Status</th>
+                  <th className="text-center px-md py-sm w-[150px]">Aksi</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="text-body-md text-on-surface-variant">
                 {banks.map((bank) => (
-                  <tr key={bank.id} className="border-b border-outline-variant/10 hover:bg-surface-container-low transition-colors">
+                  <tr key={bank.id} className="border-b border-outline-variant/10 hover:bg-surface-container-lowest transition-colors">
                     <td className="px-md py-sm">
                       <div className="flex items-center gap-sm">
                         <span className="material-symbols-outlined text-primary" style={{ fontSize: "20px" }}>account_balance</span>
@@ -403,18 +395,18 @@ export default function ManajemenBankPage() {
                         {bank.aktif ? "Aktif" : "Nonaktif"}
                       </button>
                     </td>
-                    <td className="px-md py-sm text-center">
+                    <td className="px-md py-sm">
                       <div className="flex items-center justify-center gap-xs">
                         <button
                           onClick={() => handleEdit(bank)}
-                          className="w-8 h-8 flex items-center justify-center text-primary hover:bg-primary-container rounded-lg transition-all"
+                          className="w-10 h-10 flex items-center justify-center text-primary bg-primary/10 hover:bg-primary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                           title="Edit"
                         >
                           <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>edit</span>
                         </button>
                         <button
                           onClick={() => handleDelete(bank.id)}
-                          className="w-8 h-8 flex items-center justify-center text-error hover:bg-error-container rounded-lg transition-all"
+                          className="w-10 h-10 flex items-center justify-center text-error bg-error/10 hover:bg-error hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                           title="Hapus"
                         >
                           <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>delete</span>

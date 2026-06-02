@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { fetchPelangganList, addPelanggan, updatePelanggan, deletePelanggan, updatePoinPelangganManual } from "../services/productService";
+import LoadingDots from "../components/LoadingDots";
 
 export default function ManajemenPelangganPage() {
   const [pelangganList, setPelangganList] = useState([]);
@@ -98,9 +99,9 @@ export default function ManajemenPelangganPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
+      <div className="flex h-[100vh] items-center justify-center lg:ml-[280px]">
         <div className="flex flex-col items-center gap-2">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+          <LoadingDots size="lg" className="text-primary my-4 mx-auto" />
           <p className="text-body-md text-on-surface-variant">Memuat pelanggan...</p>
         </div>
       </div>
@@ -108,31 +109,54 @@ export default function ManajemenPelangganPage() {
   }
 
   return (
-    <div className="space-y-md animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-headline-sm font-bold text-on-surface">Data Pelanggan</h1>
-          <p className="text-body-md text-on-surface-variant">Kelola database member dan loyalitas</p>
+    <main className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-margin-page min-h-screen animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Header */}
+      <section className="mb-lg">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">
+          {/* Aksen background dekoratif */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+          
+          <div className="relative z-10">
+            <h2 className="text-display-sm text-on-primary font-bold flex items-center gap-3 tracking-tight">
+              <span className="material-symbols-outlined text-on-primary text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>groups</span>
+              Data Pelanggan
+            </h2>
+            <p className="text-body-lg text-on-primary/80 mt-2 max-w-2xl leading-relaxed">
+              Kelola database member dan poin loyalitas pelanggan Anda.
+            </p>
+          </div>
         </div>
+      </section>
+
+      {/* Toolbar */}
+      <div className="flex justify-end gap-sm mb-md">
         <button
           onClick={() => handleOpenModal()}
-          className="flex items-center gap-xs rounded-full bg-primary px-4 py-2 text-label-lg font-medium text-on-primary shadow-sm transition-all hover:bg-primary/90 hover:shadow active:scale-95"
+          className="h-14 px-md bg-primary text-on-primary rounded-xl text-label-md font-medium flex items-center gap-xs hover:shadow-md hover:scale-105 transition-all duration-300 shadow-sm"
         >
-          <span className="material-symbols-outlined text-[18px]">add</span>
-          Tambah Pelanggan
+          <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>person_add</span>
+          <span className="hidden sm:inline">Tambah Pelanggan</span>
         </button>
       </div>
 
-      <div className="rounded-2xl border border-outline-variant/30 bg-surface shadow-sm overflow-hidden">
+      {/* Table */}
+      <div className="bg-surface rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
+        <div className="p-gutter bg-surface-container-lowest border-b border-outline-variant/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-title-lg text-on-surface font-bold">Daftar Pelanggan</h3>
+            <p className="text-body-md text-on-surface-variant mt-1">{pelangganList.length} pelanggan terdaftar</p>
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-body-sm text-on-surface">
-            <thead className="bg-surface-container-lowest text-label-md text-on-surface-variant">
-              <tr>
-                <th className="p-4 font-medium">Nama Pelanggan</th>
-                <th className="p-4 font-medium">No. HP</th>
-                <th className="p-4 font-medium text-center">Poin Loyalitas</th>
-                <th className="p-4 font-medium">Alamat</th>
-                <th className="p-4 font-medium text-center">Aksi</th>
+          <table className="w-full text-left border-collapse min-w-[600px]">
+            <thead>
+              <tr className="bg-surface-container-lowest border-b border-outline-variant/30 text-label-sm uppercase tracking-wider text-on-surface-variant">
+                <th className="px-md py-sm">Nama Pelanggan</th>
+                <th className="px-md py-sm">No. HP</th>
+                <th className="text-center px-md py-sm">Poin Loyalitas</th>
+                <th className="px-md py-sm">Alamat</th>
+                <th className="text-center px-md py-sm w-[150px]">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/20">
@@ -147,21 +171,21 @@ export default function ManajemenPelangganPage() {
                   </td>
                   <td className="p-4">{item.alamat || "-"}</td>
                   <td className="p-4">
-                    <div className="flex items-center justify-center gap-2">
+                    <div className="flex items-center justify-center gap-xs">
                       <button
                         onClick={() => {
                           setSelectedItem(item);
                           setPoinData({ diff: 0, catatan: "" });
                           setShowPoinModal(true);
                         }}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-tertiary transition-colors hover:bg-tertiary-container hover:text-on-tertiary-container"
+                        className="w-10 h-10 flex items-center justify-center text-tertiary bg-tertiary/10 hover:bg-tertiary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                         title="Atur Poin"
                       >
                         <span className="material-symbols-outlined text-[18px]">stars</span>
                       </button>
                       <button
                         onClick={() => handleOpenModal(item)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary-container hover:text-on-primary-container"
+                        className="w-10 h-10 flex items-center justify-center text-primary bg-primary/10 hover:bg-primary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                         title="Edit"
                       >
                         <span className="material-symbols-outlined text-[18px]">edit</span>
@@ -171,7 +195,7 @@ export default function ManajemenPelangganPage() {
                           setSelectedItem(item);
                           setShowDeleteModal(true);
                         }}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-error transition-colors hover:bg-error-container hover:text-on-error-container"
+                        className="w-10 h-10 flex items-center justify-center text-error bg-error/10 hover:bg-error hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                         title="Hapus"
                       >
                         <span className="material-symbols-outlined text-[18px]">delete</span>
@@ -195,7 +219,7 @@ export default function ManajemenPelangganPage() {
       {/* Modal Tambah/Edit */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-md rounded-xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
             <h2 className="mb-4 text-title-lg font-bold text-on-surface">
               {selectedItem ? "Edit Pelanggan" : "Tambah Pelanggan"}
             </h2>
@@ -245,7 +269,7 @@ export default function ManajemenPelangganPage() {
                   className="rounded-full bg-primary px-6 py-2 text-label-lg font-medium text-on-primary shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
                 >
                   {saving ? (
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-on-primary border-t-transparent"></div>
+                    <LoadingDots size="sm" />
                   ) : null}
                   Simpan
                 </button>
@@ -258,7 +282,7 @@ export default function ManajemenPelangganPage() {
       {/* Modal Poin */}
       {showPoinModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-sm rounded-xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
             <h2 className="mb-2 text-title-lg font-bold text-on-surface">
               Atur Poin Loyalitas
             </h2>
@@ -300,7 +324,7 @@ export default function ManajemenPelangganPage() {
       {/* Modal Hapus */}
       {showDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-sm rounded-xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
             <h2 className="mb-2 text-title-lg font-bold text-on-surface">Hapus Pelanggan?</h2>
             <p className="mb-6 text-body-md text-on-surface-variant">
               Apakah Anda yakin ingin menghapus pelanggan <span className="font-bold text-on-surface">{selectedItem?.nama}</span>? Data tidak dapat dikembalikan.
@@ -318,7 +342,7 @@ export default function ManajemenPelangganPage() {
                 className="rounded-full bg-error px-6 py-2 text-label-lg font-medium text-on-error shadow hover:bg-error/90 disabled:opacity-50 flex items-center gap-2"
               >
                 {saving ? (
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-on-error border-t-transparent"></div>
+                  <LoadingDots size="sm" />
                 ) : null}
                 Hapus
               </button>
@@ -326,6 +350,6 @@ export default function ManajemenPelangganPage() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

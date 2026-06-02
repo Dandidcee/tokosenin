@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { rupiah } from "../config";
+import LoadingDots from "../components/LoadingDots";
+import CustomDropdown from "../components/CustomDropdown";
+import SimpleBarcodeScannerModal from "../components/SimpleBarcodeScannerModal";
 
 // Satuan options — no emoji, Material Icons only
 const SATUAN_OPTIONS = [
@@ -24,11 +27,19 @@ export default function ProductFormModal({
   onSave,
   onCancelEdit,
   isAdmin,
-  cabangList
+  cabangList,
+  appMode = "retail"
 }) {
   const [satuanOpen, setSatuanOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const modalRef = useRef(null);
   const dropdownRef = useRef(null);
+
+  const TIPE_PRODUK_OPTIONS = [
+    { value: "retail", label: "Retail (Biasa)" },
+    { value: "resto", label: "Resto (Menu)" },
+    { value: "bahan", label: "Bahan Baku" },
+  ];
 
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -66,7 +77,7 @@ export default function ProductFormModal({
       {/* Modal Content - Centered */}
       <div 
         ref={modalRef}
-        className="bg-surface w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="bg-surface w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Header */}
         <div className="bg-primary text-on-primary p-md flex items-center justify-between shrink-0">
@@ -74,7 +85,7 @@ export default function ProductFormModal({
             <span className="material-symbols-outlined text-3xl">{editingId ? "edit" : "add_circle"}</span>
             <div>
               <h2 className="text-headline-md font-bold">
-                {editingId ? "Edit Produk" : "Tambah Produk"}
+                {editingId ? (appMode === "resto" ? "Edit Menu" : "Edit Produk") : (appMode === "resto" ? "Tambah Menu" : "Tambah Produk")}
               </h2>
               <p className="text-label-sm opacity-90">Manajemen Stok</p>
             </div>
@@ -91,17 +102,82 @@ export default function ProductFormModal({
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-md"  style={{ WebkitOverflowScrolling: 'touch' }}>
           <form onSubmit={onSave} className="space-y-md">
-            {/* Nama Barang */}
+            {/* Nama Barang / Menu */}
             <div className="space-y-xs">
-              <label className="text-label-md text-on-surface-variant block font-semibold">Nama Barang *</label>
+              <label className="text-label-md text-on-surface-variant block font-semibold">{appMode === "resto" ? "Nama Menu *" : "Nama Barang *"}</label>
               <input 
                 type="text" 
                 required 
                 value={form.nama_barang}
                 onChange={(e) => setForm({ ...form, nama_barang: e.target.value })}
-                placeholder="Contoh: Beras" 
+                placeholder={appMode === "resto" ? "Contoh: Nasi Goreng Spesial" : "Contoh: Beras"} 
                 className={inputCls} 
               />
+            </div>
+
+            {/* Tipe Produk */}
+            {appMode !== "resto" && (
+              <div className="space-y-xs">
+                <label className="text-label-md text-on-surface-variant block font-semibold">Tipe Produk *</label>
+                <CustomDropdown
+                  options={TIPE_PRODUK_OPTIONS}
+                  value={form.tipe_produk}
+                  onChange={(val) => setForm({ ...form, tipe_produk: val })}
+                />
+              </div>
+            )}
+
+            {/* Barcode / SKU */}
+            {appMode !== "resto" && (
+              <div className="space-y-xs">
+                <label className="text-label-md text-on-surface-variant block font-semibold">Barcode / SKU</label>
+                <div className="relative">
+                  <input type="text" value={form.sku_id}
+                    onChange={(e) => setForm({ ...form, sku_id: e.target.value })}
+                    placeholder="Scan barcode disini" className={inputCls} style={{ paddingRight: '3rem' }} />
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen(true)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-primary hover:bg-primary hover:text-white p-2 rounded-lg transition-colors flex items-center justify-center group"
+                    title="Scan Barcode"
+                  >
+                    <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">qr_code_scanner</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Foto File Upload */}
+            <div className="space-y-xs">
+              <label className="text-label-md text-on-surface-variant block font-semibold">Foto {appMode === "resto" ? "Menu" : "Barang"} (Maks 2MB)</label>
+              <div className="flex gap-sm items-center">
+                <label className="cursor-pointer inline-flex items-center justify-center h-12 px-sm bg-surface-container hover:bg-surface-container-high border border-[#bfc9c1] rounded-lg text-label-sm font-medium transition-colors w-full text-on-surface">
+                  <span className="material-symbols-outlined mr-xs text-[18px]">upload</span>
+                  {form.image_url ? "Ganti Gambar" : "Upload Gambar"}
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (file) {
+                        if (file.size > 2 * 1024 * 1024) {
+                          alert("Ukuran gambar maksimal 2MB.");
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onloadend = () => setForm({ ...form, image_url: reader.result });
+                        reader.readAsDataURL(file);
+                      }
+                    }} 
+                    className="hidden" 
+                  />
+                </label>
+                {form.image_url && (
+                  <div className="w-12 h-12 rounded-lg border border-[#bfc9c1] overflow-hidden shrink-0">
+                    <img src={form.image_url} alt="Preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Harga */}
@@ -124,7 +200,7 @@ export default function ProductFormModal({
             </div>
 
             {/* Modal (Harga Beli) - Hanya untuk Admin */}
-            {isAdmin && (
+            {isAdmin && appMode !== "resto" && (
               <div className="space-y-xs">
                 <label className="text-label-md text-on-surface-variant block font-semibold flex items-center gap-xs">
                   Modal (Harga Beli)
@@ -153,77 +229,79 @@ export default function ProductFormModal({
             )}
 
             {/* Satuan — Custom Modern Dropdown */}
-            <div className="space-y-xs relative z-20" ref={dropdownRef}>
-              <label className="text-label-md text-on-surface-variant block font-semibold">Satuan *</label>
-              <div
-                onClick={() => setSatuanOpen(!satuanOpen)}
-                className={`h-12 w-full px-md rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
-                  satuanOpen
-                    ? "border-primary bg-primary-container/10 ring-2 ring-primary/20"
-                    : "border-[#bfc9c1] bg-surface-container-low hover:border-primary/50 hover:bg-surface-container"
-                }`}
-              >
-                {(() => {
-                  const sel = SATUAN_OPTIONS.find((s) => s.value === form.satuan) || SATUAN_OPTIONS[0];
-                  return (
-                    <div className="flex items-center gap-sm">
-                      <span className="material-symbols-outlined text-primary" style={{ fontSize: "20px" }}>{sel.icon}</span>
-                      <span className="text-body-md text-on-surface font-medium">{sel.label}</span>
-                      <span className="text-label-sm px-xs py-[2px] bg-surface-container rounded-md text-on-surface-variant uppercase">{sel.abbr}</span>
-                    </div>
-                  );
-                })()}
-                <span
-                  className="material-symbols-outlined text-outline transition-transform duration-200"
-                  style={{ transform: satuanOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+            {appMode !== "resto" && (
+              <div className="space-y-xs relative z-20" ref={dropdownRef}>
+                <label className="text-label-md text-on-surface-variant block font-semibold">Satuan *</label>
+                <div
+                  onClick={() => setSatuanOpen(!satuanOpen)}
+                  className={`h-12 w-full px-md rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
+                    satuanOpen
+                      ? "border-primary bg-primary-container/10 ring-2 ring-primary/20"
+                      : "border-[#bfc9c1] bg-surface-container-low hover:border-primary/50 hover:bg-surface-container"
+                  }`}
                 >
-                  expand_more
-                </span>
-              </div>
+                  {(() => {
+                    const sel = SATUAN_OPTIONS.find((s) => s.value === form.satuan) || SATUAN_OPTIONS[0];
+                    return (
+                      <div className="flex items-center gap-sm">
+                        <span className="material-symbols-outlined text-primary" style={{ fontSize: "20px" }}>{sel.icon}</span>
+                        <span className="text-body-md text-on-surface font-medium">{sel.label}</span>
+                        <span className="text-label-sm px-xs py-[2px] bg-surface-container rounded-md text-on-surface-variant uppercase">{sel.abbr}</span>
+                      </div>
+                    );
+                  })()}
+                  <span
+                    className="material-symbols-outlined text-outline transition-transform duration-200"
+                    style={{ transform: satuanOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                  >
+                    expand_more
+                  </span>
+                </div>
 
-              {/* Dropdown Menu - Fixed positioning to prevent clipping */}
-              {satuanOpen && (
-                <>
-                  {/* Backdrop untuk close dropdown */}
-                  <div 
-                    className="fixed inset-0 z-40" 
-                    onClick={() => setSatuanOpen(false)}
-                  />
-                  <div className="absolute top-[100%] left-0 right-0 mt-xs bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-lg z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                    <div className="max-h-[200px] overflow-y-auto p-xs space-y-[2px]">
-                      {SATUAN_OPTIONS.map((s) => {
-                        const active = form.satuan === s.value;
-                        return (
-                          <div
-                            key={s.value}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setForm({ ...form, satuan: s.value });
-                              setSatuanOpen(false);
-                            }}
-                            className={`flex items-center gap-sm px-sm py-sm rounded-lg cursor-pointer transition-colors ${
-                              active
-                                ? "bg-primary text-on-primary font-bold"
-                                : "hover:bg-primary/10"
-                            }`}
-                          >
-                            <span
-                              className={`material-symbols-outlined ${active ? "text-on-primary" : "text-on-surface"}`}
-                              style={{ fontSize: "20px", fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}
+                {/* Dropdown Menu - Fixed positioning to prevent clipping */}
+                {satuanOpen && (
+                  <>
+                    {/* Backdrop untuk close dropdown */}
+                    <div 
+                      className="fixed inset-0 z-40" 
+                      onClick={() => setSatuanOpen(false)}
+                    />
+                    <div className="absolute top-[100%] left-0 right-0 mt-xs bg-surface-container-lowest rounded-lg border border-outline-variant/30 shadow-lg z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                      <div className="max-h-[200px] overflow-y-auto p-xs space-y-[2px]">
+                        {SATUAN_OPTIONS.map((s) => {
+                          const active = form.satuan === s.value;
+                          return (
+                            <div
+                              key={s.value}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setForm({ ...form, satuan: s.value });
+                                setSatuanOpen(false);
+                              }}
+                              className={`flex items-center gap-sm px-sm py-sm rounded-lg cursor-pointer transition-colors ${
+                                active
+                                  ? "bg-primary text-on-primary font-bold"
+                                  : "hover:bg-primary/10"
+                              }`}
                             >
-                              {s.icon}
-                            </span>
-                            <span className={`text-body-md ${active ? "text-on-primary" : "text-on-surface"}`}>{s.label}</span>
-                            <span className={`ml-auto text-label-sm uppercase ${active ? "text-on-primary opacity-90" : "text-on-surface-variant"}`}>{s.abbr}</span>
-                            {active && <span className="material-symbols-outlined text-on-primary ml-xs" style={{ fontSize: "18px" }}>check</span>}
-                          </div>
-                        );
-                      })}
+                              <span
+                                className={`material-symbols-outlined ${active ? "text-on-primary" : "text-on-surface"}`}
+                                style={{ fontSize: "20px", fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}
+                              >
+                                {s.icon}
+                              </span>
+                              <span className={`text-body-md ${active ? "text-on-primary" : "text-on-surface"}`}>{s.label}</span>
+                              <span className={`ml-auto text-label-sm uppercase ${active ? "text-on-primary opacity-90" : "text-on-surface-variant"}`}>{s.abbr}</span>
+                              {active && <span className="material-symbols-outlined text-on-primary ml-xs" style={{ fontSize: "18px" }}>check</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Stok Awal */}
             <div className="space-y-xs">
@@ -241,7 +319,7 @@ export default function ProductFormModal({
               />
               {form.stok && (
                 <p className="text-label-sm text-on-surface-variant">
-                  Stok awal: <strong>{form.stok} {form.satuan}</strong>
+                  Stok awal: <strong>{form.stok} {appMode === "resto" ? "porsi" : form.satuan}</strong>
                 </p>
               )}
             </div>
@@ -250,17 +328,12 @@ export default function ProductFormModal({
             {isAdmin && (
               <div className="space-y-xs">
                 <label className="text-label-md text-on-surface-variant block font-semibold">Cabang Tujuan *</label>
-                <select
-                  required
+                <CustomDropdown
+                  placeholder="Pilih Cabang"
+                  options={cabangList.map(c => ({ value: c.id, label: c.nama }))}
                   value={form.cabang_id}
-                  onChange={(e) => setForm({ ...form, cabang_id: e.target.value })}
-                  className={inputCls}
-                >
-                  <option value="">Pilih Cabang</option>
-                  {cabangList.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nama}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setForm({ ...form, cabang_id: val })}
+                />
               </div>
             )}
 
@@ -284,7 +357,7 @@ export default function ProductFormModal({
                 onClose();
               }}
               disabled={saving}
-              className="w-full h-12 border-2 border-outline-variant text-on-surface rounded-xl text-label-md font-bold hover:bg-surface-container transition-all disabled:opacity-50 flex items-center justify-center gap-xs"
+              className="w-full h-12 border-2 border-outline-variant text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container transition-all disabled:opacity-50 flex items-center justify-center gap-xs"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
               Batal Edit
@@ -295,7 +368,7 @@ export default function ProductFormModal({
             type="button"
             onClick={onSave}
             disabled={saving || !form.nama_barang.trim() || !form.harga || (isAdmin && !form.cabang_id)}
-            className={`w-full h-12 rounded-xl text-label-md font-bold flex items-center justify-center gap-xs shadow-sm transition-all ${
+            className={`w-full h-12 rounded-lg text-label-md font-bold flex items-center justify-center gap-xs shadow-sm transition-all ${
               saving || !form.nama_barang.trim() || !form.harga || (isAdmin && !form.cabang_id)
                 ? "bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70"
                 : "bg-secondary text-on-secondary hover:shadow-md hover:opacity-90"
@@ -303,7 +376,7 @@ export default function ProductFormModal({
           >
             {saving ? (
               <>
-                <span className="w-5 h-5 border-2 border-on-secondary border-t-transparent rounded-full animate-spin"></span>
+                <LoadingDots size="sm" />
                 {editingId ? "Mengupdate..." : "Menyimpan..."}
               </>
             ) : (
@@ -311,12 +384,19 @@ export default function ProductFormModal({
                 <span className="material-symbols-outlined" style={{ fontSize: "20px", fontVariationSettings: "'FILL' 1" }}>
                   {editingId ? "check_circle" : "save"}
                 </span>
-                {editingId ? "Update Produk" : "Simpan Produk"}
+                {editingId ? (appMode === "resto" ? "Update Menu" : "Update Produk") : (appMode === "resto" ? "Simpan Menu" : "Simpan Produk")}
               </>
             )}
           </button>
         </div>
       </div>
+      
+      {/* Scanner Barcode Modal */}
+      <SimpleBarcodeScannerModal 
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScan={(text) => setForm({ ...form, sku_id: text })}
+      />
     </div>
   );
 }

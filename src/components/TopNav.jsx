@@ -1,24 +1,43 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useState, useEffect } from "react";
-import { supabase } from "../lib/supabase";
+import api from "../lib/axios";
 import { fetchPengaturan } from "../services/productService";
 
 export default function TopNav({ onMenuToggle }) {
   const { kasir } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
   const [namaTokoGlobal, setNamaTokoGlobal] = useState("Toko Senin");
+  const [notifikasiSoundAktif, setNotifikasiSoundAktif] = useState(true);
+  const [licenseValid, setLicenseValid] = useState(true);
+
+  const handleNotifClick = (e) => {
+    if (location.pathname === "/notifikasi") {
+      e.preventDefault();
+      navigate("/"); // Kembali ke halaman utama (Kasir)
+    }
+  };
   
   useEffect(() => {
     async function load() {
       const p = await fetchPengaturan();
-      if (p) setNamaTokoGlobal(p.nama_toko || "Toko Senin");
+      if (p) {
+        setNamaTokoGlobal(p.nama_toko || "Toko Senin");
+        setNotifikasiSoundAktif(p.notifikasi_sound_aktif ?? true);
+        setLicenseValid(p.license_valid ?? true);
+      }
     }
     load();
 
     const handleRefresh = async () => {
       const p = await fetchPengaturan();
-      if (p) setNamaTokoGlobal(p.nama_toko || "Toko Senin");
+      if (p) {
+        setNamaTokoGlobal(p.nama_toko || "Toko Senin");
+        setNotifikasiSoundAktif(p.notifikasi_sound_aktif ?? true);
+        setLicenseValid(p.license_valid ?? true);
+      }
     };
 
     window.addEventListener('pengaturanUpdated', handleRefresh);
@@ -39,13 +58,23 @@ export default function TopNav({ onMenuToggle }) {
     async function loadUnreadCount() {
       if (!kasir) return;
       
-      const { count } = await supabase
-        .from("notifikasi")
-        .select("*", { count: "exact", head: true })
-        .eq("kasir_id", kasir.id)
-        .eq("dibaca", false);
-      
-      setUnreadCount(count || 0);
+      try {
+        const response = await api.get(`/notifikasi?kasir_id=${kasir.id}`);
+        const data = response.data || [];
+        const count = data.filter(n => !n.dibaca).length;
+        
+        setUnreadCount(prev => {
+          if (count > prev && notifikasiSoundAktif) {
+            try {
+              const audio = new Audio("/sounds/success.mp3");
+              audio.play().catch(e => console.log("Audio play blocked", e));
+            } catch(e) {}
+          }
+          return count;
+        });
+      } catch (err) {
+        console.error("Gagal mengambil notifikasi", err);
+      }
     }
     
     loadUnreadCount();
@@ -64,7 +93,14 @@ export default function TopNav({ onMenuToggle }) {
   }, [kasir]);
   
   return (
-    <header className="flex justify-between items-center w-full px-margin-page h-16 z-[100] fixed top-0 left-0 right-0 bg-surface border-b border-outline-variant/20 shadow-sm">
+    <>
+      {!licenseValid && (
+        <div className="fixed top-0 left-0 right-0 h-10 bg-error text-on-error flex items-center justify-center z-[101] text-label-sm font-bold shadow-md px-4">
+          <span className="material-symbols-outlined text-[16px] mr-2">warning</span>
+          PERHATIAN: Lisensi Anda sudah kadaluarsa. Beberapa fitur aplikasi mungkin dibatasi. Silakan perbarui lisensi Anda.
+        </div>
+      )}
+      <header className={`flex justify-between items-center w-full px-margin-page h-16 z-[100] fixed left-0 right-0 bg-surface border-b border-outline-variant/20 shadow-sm ${!licenseValid ? 'top-10' : 'top-0'}`}>
 
       {/* Brand */}
       <div className="flex items-center gap-sm shrink-0">
@@ -74,7 +110,7 @@ export default function TopNav({ onMenuToggle }) {
         >
           storefront
         </span>
-        <span className="text-headline-md font-bold text-primary">{namaTokoGlobal}</span>
+        <span className="text-headline-md font-bold text-primary">Toko Senin</span>
       </div>
 
       {/* Right icons */}
@@ -85,6 +121,7 @@ export default function TopNav({ onMenuToggle }) {
         </div>
         <NavLink
           to="/notifikasi"
+          onClick={handleNotifClick}
           className={({ isActive }) =>
             `relative material-symbols-outlined p-2 rounded-full transition-colors ${
               isActive
@@ -120,5 +157,6 @@ export default function TopNav({ onMenuToggle }) {
         </button>
       </div>
     </header>
+    </>
   );
 }

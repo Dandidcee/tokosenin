@@ -1,4 +1,5 @@
 import { rupiah } from "../config";
+import LoadingDots from "../components/LoadingDots";
 
 export default function ReceiptModal({
   isOpen,
@@ -184,7 +185,7 @@ export default function ReceiptModal({
 
       {/* ── MODAL (screen only) ── */}
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-        <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="bg-white w-full max-w-md rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
 
           {/* Header Hijau */}
           <div className="bg-[#0b573a] text-white px-4 py-4 relative shrink-0">
@@ -241,7 +242,7 @@ export default function ReceiptModal({
               </div>
 
               {/* Info Pembayaran */}
-              <div className="bg-gray-100 rounded-xl p-3 text-label-sm text-gray-600 space-y-1.5">
+              <div className="bg-gray-100 rounded-lg p-3 text-label-sm text-gray-600 space-y-1.5">
                 <div className="flex justify-between"><span>Waktu Pembayaran</span><span>{transaksi.waktu}</span></div>
                 <div className="flex justify-between"><span>Metode</span><span className="font-medium">{metodeLabel}</span></div>
                 {transaksi.metode === "tunai" && (<>
@@ -265,20 +266,20 @@ export default function ReceiptModal({
           {/* Action Buttons - Responsive untuk Mobile */}
           <div className="p-3 bg-white flex flex-col sm:flex-row gap-2 border-t border-gray-100 shrink-0">
             <button onClick={onClose} disabled={submitting}
-              className="w-full sm:flex-1 py-2.5 border border-gray-300 text-gray-600 rounded-xl text-label-md font-semibold flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors disabled:opacity-50 order-3 sm:order-1">
+              className="w-full sm:flex-1 py-2.5 border border-gray-300 text-gray-600 rounded-lg text-label-md font-semibold flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors disabled:opacity-50 order-3 sm:order-1">
               <span className="material-symbols-outlined text-[18px]">close</span>
               <span className="hidden sm:inline">Batal</span>
               <span className="sm:hidden">Tutup</span>
             </button>
             <button onClick={handlePrint} disabled={submitting}
-              className="w-full sm:flex-1 py-2.5 border border-[#0b573a] text-[#0b573a] rounded-xl text-label-md font-semibold flex items-center justify-center gap-2 hover:bg-[#0b573a]/5 transition-colors disabled:opacity-50 order-2 sm:order-2">
+              className="w-full sm:flex-1 py-2.5 border border-[#0b573a] text-[#0b573a] rounded-lg text-label-md font-semibold flex items-center justify-center gap-2 hover:bg-[#0b573a]/5 transition-colors disabled:opacity-50 order-2 sm:order-2">
               <span className="material-symbols-outlined text-[18px]">print</span>
               Cetak
             </button>
             <button onClick={onConfirm} disabled={submitting}
-              className="w-full sm:flex-[2] py-2.5 bg-[#0b573a] text-white rounded-xl text-label-md font-bold flex items-center justify-center gap-2 hover:bg-[#08422c] transition-colors shadow-md disabled:opacity-70 disabled:cursor-not-allowed order-1 sm:order-3">
+              className="w-full sm:flex-[2] py-2.5 bg-[#0b573a] text-white rounded-lg text-label-md font-bold flex items-center justify-center gap-2 hover:bg-[#08422c] transition-colors shadow-md disabled:opacity-70 disabled:cursor-not-allowed order-1 sm:order-3">
               {submitting ? (
-                <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>Menyimpan...</>
+                <><LoadingDots size="sm" />Menyimpan...</>
               ) : (
                 <><span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>Konfirmasi Transaksi</>
               )}

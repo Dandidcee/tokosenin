@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { supabase } from "../lib/supabase";
+import api from "../lib/axios";
 import { useAuth } from "../context/AuthContext";
+import LoadingDots from "../components/LoadingDots";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -8,29 +9,38 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState(null);
+  const [warning, setWarning]   = useState("");
+  const [showForgot, setShowForgot] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setError(null);
+    setError("");
+    setWarning("");
 
     try {
-      // Gunakan RPC secure_login untuk memverifikasi password yang sudah di-hash
-      const { data: rpcData, error: fetchError } = await supabase.rpc('secure_login', {
-        p_username: username,
-        p_password: password
+      const response = await api.post("/auth/login", {
+        username,
+        password
       });
-
-      if (fetchError || !rpcData || rpcData.length === 0 || !rpcData[0].success) {
-        throw new Error(rpcData?.[0]?.message || "Username atau Password salah!");
-      }
-
-      const data = rpcData[0].kasir_data;
-
-      // Berhasil login
-      login(data);
+      
+      const { user, token } = response.data;
+      
+      // Simpan token di user object untuk AuthContext
+      const kasirData = {
+        ...user,
+        token: token, // JWT Token for future requests
+        session: { access_token: token } // Fallback for components that might still expect session
+      };
+      
+      login(kasirData);
+      
     } catch (err) {
-      setError(err.message || "Gagal masuk. Coba lagi.");
+      if (err.response?.status === 403 && err.response?.data?.require_reset) {
+        setWarning(err.response.data.message);
+      } else {
+        setError(err.response?.data?.message || err.message || "Gagal login. Periksa username dan kata sandi Anda.");
+      }
     } finally {
       setLoading(false);
     }
@@ -38,7 +48,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-surface flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest w-full max-w-md p-lg rounded-2xl shadow-xl border border-outline-variant/20">
+      <div className="bg-surface-container-lowest w-full max-w-md p-lg rounded-xl shadow-xl border border-outline-variant/20">
         
         {/* Header */}
         <div className="text-center mb-lg">
@@ -96,7 +106,7 @@ export default function LoginPage() {
             }`}
           >
             {loading ? (
-              <span className="w-5 h-5 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
+              <LoadingDots size="sm" />
             ) : (
               <>
                 <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>login</span>
@@ -107,9 +117,23 @@ export default function LoginPage() {
         </form>
 
         {/* Footer */}
-        <p className="text-center text-label-sm text-on-surface-variant mt-lg">
-          Hubungi Administrator jika lupa sandi
-        </p>
+        <div className="mt-lg text-center">
+          <button 
+            type="button"
+            onClick={() => setShowForgot(!showForgot)}
+            className="text-label-sm text-primary font-medium hover:underline transition-colors"
+          >
+            Lupa Password?
+          </button>
+          
+          {showForgot && (
+            <div className="mt-sm p-sm bg-surface-container text-body-sm text-on-surface-variant rounded-lg text-left animate-in fade-in slide-in-from-top-2 border border-outline-variant/20 shadow-sm">
+              <span className="material-symbols-outlined text-[18px] text-primary float-left mr-2">info</span>
+              <strong>Jika Anda Kasir:</strong> Hubungi Administrator/Pemilik Toko Anda untuk melakukan reset password.<br/><br/>
+              <strong>Jika Anda Admin:</strong> Gunakan opsi "Lupa Password" di Dashboard Manajemen atau hubungi Tim Support kami.
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

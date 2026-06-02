@@ -28,7 +28,8 @@ export default function SuccessModal({
   onClose, 
   onPrint,
   lastTx,
-  message = "Transaksi berhasil disimpan!" 
+  message = "Transaksi berhasil disimpan!",
+  pengaturan
 }) {
   const [showReceipt, setShowReceipt] = useState(false);
 
@@ -47,16 +48,8 @@ export default function SuccessModal({
   if (!isOpen) return null;
 
   const handlePrint = () => {
-    // Cek apakah di mobile
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    
-    if (isMobile) {
-      // Di mobile, tampilkan struk di modal
-      setShowReceipt(true);
-    } else {
-      // Di desktop, gunakan window.print()
-      onPrint();
-    }
+    // Selalu tampilkan preview struk dulu sebelum print di semua perangkat
+    setShowReceipt(true);
   };
 
   const handleShare = async () => {
@@ -76,13 +69,13 @@ export default function SuccessModal({
   if (showReceipt && lastTx) {
     return (
       <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-        <div className="bg-white rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-300">
+        <div className="bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-300 border border-outline-variant/20">
           {/* Header */}
-          <div className="bg-primary text-on-primary p-4 flex items-center justify-between shrink-0">
-            <h3 className="text-headline-sm font-bold">Struk Transaksi</h3>
+          <div className="bg-surface-container-low text-on-surface p-4 flex items-center justify-between shrink-0 border-b border-outline-variant/30">
+            <h3 className="text-title-md font-bold">Struk Transaksi</h3>
             <button
               onClick={() => setShowReceipt(false)}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-on-primary/10 transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
             >
               <span className="material-symbols-outlined">close</span>
             </button>
@@ -223,20 +216,22 @@ export default function SuccessModal({
 
               {/* Footer */}
               <div className="text-center mt-4 pt-4 border-t border-dashed border-gray-300 text-xs text-gray-500">
-                <p>— Terima kasih sudah berbelanja —</p>
-                <p className="mt-1">Barang yang sudah dibeli tidak dapat dikembalikan</p>
+                <p>{pengaturan?.catatan_struk || "— Terima kasih sudah berbelanja —"}</p>
+                {(pengaturan?.struk_footer || "Barang yang sudah dibeli tidak dapat dikembalikan") !== "-" && (
+                  <p className="mt-1">{pengaturan?.struk_footer || "Barang yang sudah dibeli tidak dapat dikembalikan"}</p>
+                )}
               </div>
             </div>
           </div>
 
           {/* Actions */}
-          <div className="p-4 bg-white border-t border-gray-200 flex gap-2 shrink-0">
+          <div className="p-4 bg-surface-container-lowest border-t border-outline-variant/30 flex gap-2 shrink-0">
             <button
               onClick={() => {
                 // Print struk dari modal
                 onPrint();
               }}
-              className="flex-1 py-3 border-2 border-primary text-primary rounded-xl font-semibold hover:bg-primary/5 transition-all flex items-center justify-center gap-2"
+              className="flex-1 py-3 border border-outline-variant text-on-surface rounded-lg font-bold hover:bg-surface-container transition-all flex items-center justify-center gap-2"
             >
               <span className="material-symbols-outlined text-[18px]">print</span>
               <span className="hidden sm:inline">Print</span>
@@ -244,7 +239,7 @@ export default function SuccessModal({
             {navigator.share && (
               <button
                 onClick={handleShare}
-                className="flex-1 py-3 border-2 border-secondary text-secondary rounded-xl font-semibold hover:bg-secondary/5 transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-3 border border-outline-variant text-on-surface rounded-lg font-bold hover:bg-surface-container transition-all flex items-center justify-center gap-2"
               >
                 <span className="material-symbols-outlined text-[18px]">share</span>
                 <span className="hidden sm:inline">Share</span>
@@ -255,7 +250,7 @@ export default function SuccessModal({
                 setShowReceipt(false);
                 onClose();
               }}
-              className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-md"
+              className="flex-1 py-3 bg-primary text-on-primary rounded-lg font-bold hover:opacity-90 hover:shadow-md transition-all flex items-center justify-center gap-2"
             >
               <span className="material-symbols-outlined text-[18px]">check</span>
               Selesai
@@ -267,39 +262,34 @@ export default function SuccessModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/30 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full animate-in zoom-in-95 duration-300">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full animate-in zoom-in-95 duration-300 border border-outline-variant/20">
         <div className="p-8 text-center">
-          <div className="w-20 h-20 bg-secondary-container rounded-full flex items-center justify-center mx-auto mb-4 animate-in zoom-in duration-500">
-            <span className="material-symbols-outlined text-5xl text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>
+          <div className="w-24 h-24 bg-primary-container rounded-full flex items-center justify-center mx-auto mb-6 animate-in zoom-in duration-500 shadow-sm border border-primary/20">
+            <span className="material-symbols-outlined text-[64px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
               check_circle
             </span>
           </div>
           <h3 className="text-headline-md text-on-surface font-bold mb-2">Berhasil!</h3>
-          <p className="text-body-md text-on-surface-variant mb-4">{message}</p>
+          <p className="text-body-md text-on-surface-variant mb-6">{message}</p>
           <p className="text-label-sm text-on-surface-variant/70">
-            {/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) 
-              ? "Lihat struk atau tutup untuk transaksi baru"
-              : "Cetak struk atau tutup untuk transaksi baru"
-            }
+            Lihat struk atau tutup untuk melanjutkan
           </p>
         </div>
         <div className="px-6 pb-6 flex gap-3">
           <button
             onClick={onClose}
-            className="flex-1 py-3 border-2 border-outline-variant text-on-surface rounded-xl font-semibold hover:bg-surface-container transition-all flex items-center justify-center gap-2"
+            className="flex-1 h-12 border border-outline-variant text-on-surface rounded-lg font-bold hover:bg-surface-container transition-all flex items-center justify-center gap-2"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="material-symbols-outlined text-[20px]">close</span>
             Tutup
           </button>
           <button
             onClick={handlePrint}
-            className="flex-1 py-3 bg-primary text-on-primary rounded-xl font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-md"
+            className="flex-1 h-12 bg-primary text-on-primary rounded-lg font-bold hover:opacity-90 hover:shadow-md transition-all flex items-center justify-center gap-2"
           >
-            <span className="material-symbols-outlined text-[18px]">
-              {/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ? "receipt" : "print"}
-            </span>
-            {/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ? "Lihat Struk" : "Cetak Struk"}
+            <span className="material-symbols-outlined text-[20px]">receipt_long</span>
+            Lihat Struk
           </button>
         </div>
       </div>

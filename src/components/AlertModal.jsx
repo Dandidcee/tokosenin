@@ -50,11 +50,11 @@ export default function AlertModal({
       iconColor: "text-tertiary"
     },
     error: {
-      bgColor: "bg-error",
-      textColor: "text-on-error",
+      bgColor: "bg-surface-container-high",
+      textColor: "text-on-surface",
       icon: "error",
-      iconBg: "bg-error-container",
-      iconColor: "text-error"
+      iconBg: "bg-surface-container-highest",
+      iconColor: "text-on-surface-variant"
     }
   };
 
@@ -62,7 +62,7 @@ export default function AlertModal({
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-surface w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="bg-surface w-full max-w-md rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className={`${config.bgColor} ${config.textColor} p-md flex items-center justify-between`}>
           <div className="flex items-center gap-sm">
@@ -73,7 +73,7 @@ export default function AlertModal({
 
         {/* Content */}
         <div className="p-md">
-          <div className={`${config.iconBg} rounded-xl p-md mb-md flex items-start gap-sm`}>
+          <div className={`${config.iconBg} rounded-lg p-md mb-md flex items-start gap-sm`}>
             <span className={`material-symbols-outlined ${config.iconColor} text-2xl`} style={{ fontVariationSettings: "'FILL' 1" }}>
               {config.icon}
             </span>
@@ -83,7 +83,7 @@ export default function AlertModal({
           {/* Button */}
           <button
             onClick={onClose}
-            className={`w-full h-12 ${config.bgColor} ${config.textColor} rounded-xl text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95`}
+            className={`w-full h-12 ${config.bgColor} ${config.textColor} rounded-lg text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95`}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>check</span>
             {confirmText}

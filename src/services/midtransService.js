@@ -1,8 +1,4 @@
-import { supabase } from "../lib/supabase";
-
-// Get backend URL from env or fallback to Supabase Edge Functions URL
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const CREATE_TOKEN_URL = `${BACKEND_URL}/midtrans-create-token`;
+import api from "../lib/axios";
 
 // ============================================
 // CREATE SNAP TOKEN (via Backend API)
@@ -17,12 +13,10 @@ export async function createSnapToken(transactionData) {
       enabled_payments = ["qris", "bank_transfer"],
     } = transactionData;
 
-    // Validate required fields
     if (!order_id || !gross_amount) {
       throw new Error("order_id and gross_amount are required");
     }
 
-    // Prepare request body
     const requestBody = {
       order_id,
       gross_amount: Math.round(gross_amount),
@@ -42,33 +36,19 @@ export async function createSnapToken(transactionData) {
       enabled_payments,
     };
 
-    // Call Backend API
-    const response = await fetch(CREATE_TOKEN_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${import.meta.env.VITE_SUPABASE_ANON}`
-      },
-      body: JSON.stringify(requestBody),
-    });
+    const response = await api.post("/midtrans/token", requestBody);
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || "Failed to create Snap token");
-    }
-
-    const data = await response.json();
     return {
       success: true,
-      token: data.token,
-      redirect_url: data.redirect_url,
-      order_id: data.order_id, // Return order_id yang mungkin sudah di-increment
+      token: response.data.token,
+      redirect_url: response.data.redirect_url,
+      order_id: response.data.order_id,
     };
   } catch (error) {
     console.error("Midtrans createSnapToken error:", error);
     return {
       success: false,
-      error: error.message,
+      error: error.response?.data?.message || error.message,
     };
   }
 }
@@ -82,72 +62,36 @@ export async function cancelTransaction(order_id) {
       throw new Error("order_id is required");
     }
 
-    const CANCEL_URL = `${BACKEND_URL}/midtrans-cancel`; // Note: You'll need to create a cancel edge function if required
-
-    const response = await fetch(CANCEL_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${import.meta.env.VITE_SUPABASE_ANON}`
-      },
-      body: JSON.stringify({ order_id }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      // Jika error 404 atau 412, transaksi sudah tidak aktif, anggap sukses
-      if (data.details?.status_code === '404' || data.details?.status_code === '412') {
-        return {
-          success: true,
-          message: "Transaction already inactive",
-        };
-      }
-      throw new Error(data.error || "Failed to cancel transaction");
-    }
+    const response = await api.post("/midtrans/cancel", { order_id });
 
     return {
       success: true,
-      message: data.message,
+      message: response.data.message || "Transaction cancelled",
     };
   } catch (error) {
     console.error("Midtrans cancelTransaction error:", error);
+    // Jika error 404 atau 412, transaksi sudah tidak aktif, anggap sukses
+    if (error.response?.data?.details?.status_code === '404' || error.response?.data?.details?.status_code === '412') {
+      return {
+        success: true,
+        message: "Transaction already inactive",
+      };
+    }
     return {
       success: false,
-      error: error.message,
+      error: error.response?.data?.message || error.message,
     };
   }
 }
 
-// ============================================
-// GET TRANSACTION STATUS (Optional - for manual check)
-// ============================================
 export async function getTransactionStatus(order_id) {
-  try {
-    // This can be called from Edge Function if needed
-    // For now, we rely on webhook notifications
-    console.log("Get transaction status:", order_id);
-    return {
-      success: true,
-      message: "Use webhook for real-time status updates",
-    };
-  } catch (error) {
-    console.error("Midtrans getTransactionStatus error:", error);
-    return {
-      success: false,
-      error: error.message,
-    };
-  }
+  return {
+    success: true,
+    message: "Use webhook for real-time status updates",
+  };
 }
 
-// ============================================
-// HANDLE MIDTRANS NOTIFICATION (Webhook)
-// Now handled by Backend API
-// ============================================
 export async function handleMidtransNotification(notificationData) {
-  console.log("Webhook notification received:", notificationData);
-  // This function is now handled by Backend: /api/midtrans/webhook
-  // Keep this for reference or local testing
   return {
     success: true,
     message: "Webhook handled by Backend API",
@@ -158,27 +102,19 @@ export async function handleMidtransNotification(notificationData) {
 // LOAD SNAP SCRIPT
 // ============================================
 export async function loadSnapScript() {
-  // Check if already loaded
   if (window.snap) {
     return window.snap;
   }
 
-  // 1. Ambil pengaturan_rahasia dari database (bisa dibaca frontend karena kebijakan update=true/anon read diperbolehkan di edge function case, tapi kita gunakan supabase client)
-  // Catatan: Jika read RLS ditutup, kita fallback ke .env dengan VITE_ prefix.
   let IS_PROD = import.meta.env.VITE_MIDTRANS_IS_PRODUCTION === "true" || false;
   
   try {
-    const { data } = await supabase
-      .from('pengaturan_rahasia')
-      .select('midtrans_is_production')
-      .eq('id', 1)
-      .single();
-      
-    if (data && data.midtrans_is_production !== undefined) {
-      IS_PROD = data.midtrans_is_production;
+    const response = await api.get('/midtrans/config');
+    if (response.data && response.data.is_production !== undefined) {
+      IS_PROD = response.data.is_production;
     }
   } catch (err) {
-    console.warn("Gagal membaca status production dari DB, fallback ke env", err);
+    console.warn("Gagal membaca status production dari backend, fallback ke env", err);
   }
 
   const CLIENT_KEY = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "";
@@ -226,16 +162,10 @@ export async function openSnapPayment(snapToken, callbacks = {}) {
   }
 }
 
-// ============================================
-// GET CLIENT KEY (for frontend)
-// ============================================
 export function getMidtransClientKey() {
   return import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "";
 }
 
-// ============================================
-// CHECK IF PRODUCTION MODE
-// ============================================
 export function isProductionMode() {
   return import.meta.env.MIDTRANS_IS_PRODUCTION === "true";
 }

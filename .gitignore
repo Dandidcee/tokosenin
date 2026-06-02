@@ -27,3 +27,14 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Testing and Recovery Scripts
+*.cjs
+*_recovery.txt
+*.txt
+*_edits.json
+*_full.json
+
+
+supabase/
+

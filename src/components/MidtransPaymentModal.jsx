@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createSnapToken, openSnapPayment, cancelTransaction } from "../services/midtransService";
 import { rupiah } from "../config";
+import LoadingDots from "../components/LoadingDots";
 
 export default function MidtransPaymentModal({ 
   isOpen, 
@@ -192,7 +193,7 @@ export default function MidtransPaymentModal({
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-surface w-full max-w-[420px] sm:max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="bg-surface w-full max-w-[420px] sm:max-w-md rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
         
         {/* Header */}
         <div className="bg-primary text-on-primary p-3 sm:p-4 flex items-center justify-between">
@@ -213,7 +214,7 @@ export default function MidtransPaymentModal({
         <div className="p-4 sm:p-md">
           
           {/* Transaction Info */}
-          <div className="bg-primary-container/20 rounded-xl p-3 sm:p-md mb-3 sm:mb-4 border border-primary/20">
+          <div className="bg-primary-container/20 rounded-lg p-3 sm:p-md mb-3 sm:mb-4 border border-primary/20">
             <div className="flex justify-between items-center mb-2">
               <span className="text-label-xs sm:text-label-sm text-on-surface-variant">Order Number</span>
               <span className="text-label-sm sm:text-label-md font-bold text-on-surface">{transactionData.order_number}</span>
@@ -232,7 +233,7 @@ export default function MidtransPaymentModal({
                 key={method.id}
                 onClick={() => setSelectedMethod(method.id)}
                 disabled={loading}
-                className={`w-full p-3 sm:p-4 rounded-xl border-2 transition-all text-left ${
+                className={`w-full p-3 sm:p-4 rounded-lg border-2 transition-all text-left ${
                   selectedMethod === method.id
                     ? "border-primary bg-primary-container/20 shadow-sm"
                     : "border-outline-variant/30 bg-surface-container-lowest hover:border-primary/50 hover:bg-surface-container"
@@ -268,14 +269,14 @@ export default function MidtransPaymentModal({
 
           {/* Error Message */}
           {error && (
-            <div className="bg-error-container/20 border border-error/30 rounded-xl p-2.5 sm:p-3 mb-3 sm:mb-4 flex items-start gap-2">
+            <div className="bg-error-container/20 border border-error/30 rounded-lg p-2.5 sm:p-3 mb-3 sm:mb-4 flex items-start gap-2">
               <span className="material-symbols-outlined text-error text-lg sm:text-xl shrink-0">error</span>
               <p className="text-label-xs sm:text-label-sm text-error flex-1">{error}</p>
             </div>
           )}
 
           {/* Info */}
-          <div className="bg-surface-container-lowest rounded-xl p-3 mb-3 sm:mb-4 flex items-start gap-2">
+          <div className="bg-surface-container-lowest rounded-lg p-3 mb-3 sm:mb-4 flex items-start gap-2">
             <span className="material-symbols-outlined text-primary text-lg sm:text-xl shrink-0">info</span>
             <p className="text-label-xs sm:text-label-sm leading-snug text-on-surface-variant">
               Anda akan diarahkan ke halaman pembayaran Midtrans. Ikuti instruksi untuk menyelesaikan pembayaran.
@@ -287,18 +288,18 @@ export default function MidtransPaymentModal({
             <button
               onClick={onClose}
               disabled={loading}
-              className="flex-1 h-11 sm:h-12 border-2 border-outline-variant text-on-surface rounded-xl text-label-sm sm:text-label-md font-bold hover:bg-surface-container transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 h-11 sm:h-12 border-2 border-outline-variant text-on-surface rounded-lg text-label-sm sm:text-label-md font-bold hover:bg-surface-container transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Batal
             </button>
             <button
               onClick={handlePayment}
               disabled={loading || !selectedMethod}
-              className="flex-[2] h-11 sm:h-12 bg-primary text-on-primary rounded-xl text-label-sm sm:text-label-md font-bold flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-[2] h-11 sm:h-12 bg-primary text-on-primary rounded-lg text-label-sm sm:text-label-md font-bold flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
-                  <span className="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
+                  <LoadingDots size="sm" />
                   <span>Memproses...</span>
                 </>
               ) : (

@@ -12,7 +12,7 @@ export default function ReceiptSidebar({
   onPrint,
 }) {
   return (
-    <div className="bg-surface-container-lowest rounded-xl shadow-md border border-outline-variant/10 overflow-hidden sticky top-24 print:shadow-none print:border-none print:rounded-none">
+    <div className="bg-surface-container-lowest rounded-lg shadow-md border border-outline-variant/10 overflow-hidden sticky top-24 print:shadow-none print:border-none print:rounded-none">
       {/* Header */}
       <div className="p-md bg-surface-container border-b border-outline-variant/30 print:bg-transparent print:border-black print:pb-sm print:border-b-2 print:border-dashed">
         {/* Screen View */}
@@ -85,7 +85,7 @@ export default function ReceiptSidebar({
 
         {/* Kembalian — tampil jika sudah submit dan metode tunai */}
         {submitted && kembalian !== null && (
-          <div className="p-md bg-surface-container-lowest rounded-xl border-2 border-secondary border-dashed mb-md field-enter print:border-black print:rounded-none">
+          <div className="p-md bg-surface-container-lowest rounded-lg border-2 border-secondary border-dashed mb-md field-enter print:border-black print:rounded-none">
             <div className="flex justify-between items-center">
               <span className="text-label-md text-on-surface-variant print:text-black">Kembalian</span>
               <span className="text-headline-lg text-secondary print:text-black">{rupiah(kembalian)}</span>

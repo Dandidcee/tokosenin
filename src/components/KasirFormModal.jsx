@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import CustomDropdown from "../components/CustomDropdown";
 
 export default function KasirFormModal({
   isOpen,
@@ -36,7 +37,7 @@ export default function KasirFormModal({
       {/* Modal Content - Centered */}
       <div 
         ref={modalRef}
-        className="bg-surface w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="bg-surface w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Header */}
         <div className="bg-primary text-on-primary p-md flex items-center justify-between shrink-0">
@@ -110,19 +111,14 @@ export default function KasirFormModal({
 
             {/* Pilih Cabang (hanya untuk admin) */}
             {isAdmin && (
-              <div className="space-y-xs">
+              <div className="space-y-xs relative z-[15]">
                 <label className="text-label-md text-on-surface-variant block font-semibold">Cabang *</label>
-                <select
-                  required
-                  value={form.cabang_id}
-                  onChange={(e) => setForm({ ...form, cabang_id: e.target.value })}
-                  className={inputCls}
-                >
-                  <option value="">Pilih Cabang</option>
-                  {cabangList.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nama}</option>
-                  ))}
-                </select>
+                <CustomDropdown
+                  placeholder="Pilih Cabang"
+                  options={cabangList.map(c => ({ value: String(c.id), label: c.nama }))}
+                  value={String(form.cabang_id || "")}
+                  onChange={(val) => setForm({ ...form, cabang_id: val })}
+                />
               </div>
             )}
 
@@ -146,7 +142,7 @@ export default function KasirFormModal({
                 onClose();
               }}
               disabled={saving}
-              className="w-full h-12 border-2 border-outline-variant text-on-surface rounded-xl text-label-md font-bold hover:bg-surface-container transition-all disabled:opacity-50 flex items-center justify-center gap-xs"
+              className="w-full h-12 border-2 border-outline-variant text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container transition-all disabled:opacity-50 flex items-center justify-center gap-xs"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
               Batal Edit
@@ -157,7 +153,7 @@ export default function KasirFormModal({
             type="button"
             onClick={onSave}
             disabled={saving || !form.nama_lengkap.trim() || !form.username.trim() || (!editingId && !form.password) || (isAdmin && !form.cabang_id)}
-            className={`w-full h-12 rounded-xl text-label-md font-bold flex items-center justify-center gap-xs shadow-sm transition-all ${
+            className={`w-full h-12 rounded-lg text-label-md font-bold flex items-center justify-center gap-xs shadow-sm transition-all ${
               saving || !form.nama_lengkap.trim() || !form.username.trim() || (!editingId && !form.password) || (isAdmin && !form.cabang_id)
                 ? "bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70"
                 : "bg-secondary text-on-secondary hover:shadow-md hover:opacity-90"

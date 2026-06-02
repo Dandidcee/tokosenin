@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from "react";
-import { supabase } from "../lib/supabase";
+import api from "../lib/axios";
 import { rupiah } from "../config";
 import { useAuth } from "../context/AuthContext";
-import { fetchProducts } from "../services/productService";
+import { fetchProducts, fetchCabangList, fetchPengaturan } from "../services/productService";
 import AlertModal from "../components/AlertModal";
 import ConfirmModal from "../components/ConfirmModal";
 import ProductFormModal from "../components/ProductFormModal";
+import CustomDropdown from "../components/CustomDropdown";
+import SimpleBarcodeScannerModal from "../components/SimpleBarcodeScannerModal";
 
 // Satuan options — no emoji, Material Icons only
 const SATUAN_OPTIONS = [
@@ -24,6 +26,12 @@ const GROUP_COLOR = {
   berat  : "text-secondary bg-secondary-container/30 border-secondary-container/60",
   volume : "text-tertiary  bg-tertiary-fixed/20       border-tertiary-fixed/40",
 };
+
+const TIPE_PRODUK_OPTIONS = [
+  { value: "retail", label: "Retail (Biasa)" },
+  { value: "resto", label: "Resto (Menu)" },
+  { value: "bahan", label: "Bahan Baku" },
+];
 
 export default function StokPage() {
   const { kasir } = useAuth();
@@ -45,13 +53,16 @@ export default function StokPage() {
   // Form add/edit
   const [form, setForm]         = useState({ 
     nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "",
+    tipe_produk: "retail", sku_id: "", image_url: "",
     cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") 
   });
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving]     = useState(false);
   const [formMsg, setFormMsg]   = useState(null);
   const [satuanOpen, setSatuanOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const [appMode, setAppMode] = useState("retail");
 
   // Alert & Confirm modals
   const [alertModal, setAlertModal] = useState({ isOpen: false, message: "", type: "info", title: "" });
@@ -70,11 +81,22 @@ export default function StokPage() {
   useEffect(() => {
     async function loadCabang() {
       if (isAdmin) {
-        const { data } = await supabase.from("cabang").select("*").order("nama");
-        if (data) setCabangList(data);
+        try {
+          const data = await fetchCabangList();
+          if (data) setCabangList(data);
+        } catch (err) {
+          console.error("Failed to load cabang", err);
+        }
       }
     }
+    async function loadSettings() {
+      try {
+        const set = await fetchPengaturan();
+        if (set?.app_mode) setAppMode(set.app_mode);
+      } catch (err) {}
+    }
     loadCabang();
+    loadSettings();
   }, [isAdmin]);
 
   async function loadProducts() {
@@ -124,45 +146,31 @@ export default function StokPage() {
     setSaving(true);
     setFormMsg(null);
 
-    if (editingId) {
-      // Update existing product
-      const { error } = await supabase
-        .from("barang")
-        .update({
-          nama_barang : form.nama_barang.trim(),
-          harga       : Number(form.harga),
-          stok        : form.stok !== "" ? Number(form.stok) : null,
-          satuan      : form.satuan || "pcs",
-          modal       : form.modal !== "" ? Number(form.modal) : 0,
-          cabang_id   : form.cabang_id || kasir?.cabang_id,
-        })
-        .eq("id", editingId);
+    const payload = {
+      nama_barang : form.nama_barang.trim(),
+      harga       : Number(form.harga),
+      stok        : form.stok !== "" ? Number(form.stok) : null,
+      satuan      : appMode === "resto" ? "porsi" : (form.satuan || "pcs"),
+      modal       : appMode === "resto" ? 0 : (form.modal !== "" ? Number(form.modal) : 0),
+      cabang_id   : form.cabang_id || kasir?.cabang_id,
+      tipe_produk : appMode === "resto" ? "resto" : form.tipe_produk,
+      sku_id      : appMode === "resto" ? null : form.sku_id,
+      image_url   : form.image_url,
+    };
 
-      if (error) setFormMsg({ type: "error", msg: error.message });
-      else {
+    try {
+      if (editingId) {
+        await api.put(`/products/${editingId}`, payload);
         setFormMsg({ type: "success", msg: "Produk berhasil diupdate!" });
-        setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
-        setEditingId(null);
-        await loadProducts();
-        // Form tetap terbuka, user bisa tutup manual atau tambah produk lagi
-      }
-    } else {
-      // Insert new product
-      const { error } = await supabase.from("barang").insert([{
-        nama_barang : form.nama_barang.trim(),
-        harga       : Number(form.harga),
-        stok        : form.stok !== "" ? Number(form.stok) : null,
-        satuan      : form.satuan || "pcs",
-        modal       : form.modal !== "" ? Number(form.modal) : 0,
-        cabang_id   : form.cabang_id || kasir?.cabang_id,
-      }]);
-      if (error) setFormMsg({ type: "error", msg: error.message });
-      else {
+      } else {
+        await api.post("/products", payload);
         setFormMsg({ type: "success", msg: "Produk berhasil ditambahkan!" });
-        setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
-        await loadProducts();
-        // Form tetap terbuka, user bisa tutup manual atau tambah produk lagi
       }
+      setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
+      setEditingId(null);
+      await loadProducts();
+    } catch (err) {
+      setFormMsg({ type: "error", msg: err.response?.data?.message || "Terjadi kesalahan" });
     }
     setSaving(false);
   }
@@ -194,21 +202,21 @@ export default function StokPage() {
       isOpen: true,
       message: `Yakin ingin menghapus produk "${product?.nama_barang || 'ini'}"? Data yang sudah dihapus tidak dapat dikembalikan.`,
       onConfirm: async () => {
-        const { error } = await supabase.from("barang").delete().eq("id", id);
-        if (error) {
-          setAlertModal({
-            isOpen: true,
-            type: "error",
-            title: "Gagal Menghapus",
-            message: `Gagal menghapus produk: ${error.message}`
-          });
-        } else {
+        try {
+          await api.delete(`/products/${id}`);
           await loadProducts();
           setAlertModal({
             isOpen: true,
             type: "success",
-            title: "Berhasil",
-            message: "Produk berhasil dihapus!"
+            title: "Berhasil Menghapus",
+            message: "Produk berhasil dihapus."
+          });
+        } catch (err) {
+          setAlertModal({
+            isOpen: true,
+            type: "error",
+            title: "Gagal Menghapus",
+            message: `Gagal menghapus produk: ${err.response?.data?.message || err.message}`
           });
         }
       }
@@ -228,11 +236,19 @@ export default function StokPage() {
     <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh]">
       {/* Header */}
       <section className="mb-lg">
-        <h2 className="text-headline-lg text-on-surface mb-xs">Manajemen Stok</h2>
-        <div className="bg-primary-container/20 border-l-4 border-primary p-md rounded-r-xl max-w-4xl">
-          <p className="text-body-lg text-primary">
-            Kelola daftar produk dan stok yang tersedia di Toko Senin.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">
+          {/* Aksen background dekoratif */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+          
+          <div className="relative z-10">
+            <h2 className="text-display-sm text-on-primary font-bold flex items-center gap-3 tracking-tight">
+              <span className="material-symbols-outlined text-on-primary text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>inventory_2</span>
+              Manajemen Stok
+            </h2>
+            <p className="text-body-lg text-on-primary/80 mt-2 max-w-2xl leading-relaxed">
+              Pantau dan kelola persediaan barang di semua cabang.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -244,10 +260,12 @@ export default function StokPage() {
           { label: "Stok Menipis",    value: products.filter(p => p.stok != null && p.stok > 0 && p.stok <= 10).length, icon: "warning", color: "text-tertiary" },
           { label: "Stok Habis",      value: products.filter(p => p.stok === 0).length, icon: "cancel", color: "text-error" },
         ].map((s, i) => (
-          <div key={i} className="bg-surface-container-lowest p-gutter rounded-xl shadow-sm border border-outline-variant/20">
-            <span className={`material-symbols-outlined text-3xl ${s.color} mb-xs block opacity-70`}>{s.icon}</span>
+          <div key={i} className="bg-surface p-gutter rounded-2xl shadow-sm border border-outline-variant/30 hover:shadow-md hover:-translate-y-1 hover:border-primary/30 transition-all duration-300">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center bg-surface-container-high mb-sm ${s.color}`}>
+              <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>{s.icon}</span>
+            </div>
             <p className="text-headline-md text-on-surface font-bold">{s.value}</p>
-            <p className="text-label-sm text-on-surface-variant">{s.label}</p>
+            <p className="text-label-md text-on-surface-variant">{s.label}</p>
           </div>
         ))}
       </div>
@@ -267,10 +285,10 @@ export default function StokPage() {
               <button
                 key={f.id}
                 onClick={() => setFilterStok(f.id)}
-                className={`flex items-center gap-xs px-md py-sm rounded-xl text-label-md transition-all duration-200 border-2 ${
+                className={`flex items-center gap-xs px-md py-sm rounded-lg text-label-md font-medium transition-all duration-300 ${
                   active
-                    ? "bg-primary text-on-primary border-primary shadow-md scale-105"
-                    : "bg-surface-container-lowest text-on-surface-variant border-transparent hover:bg-surface-container hover:border-outline-variant/30"
+                    ? "bg-primary text-on-primary shadow-md scale-105"
+                    : "bg-surface text-on-surface-variant border border-outline-variant/30 hover:bg-surface-container-high hover:text-on-surface"
                 }`}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}>
@@ -288,33 +306,29 @@ export default function StokPage() {
             <span className="material-symbols-outlined absolute left-md top-1/2 -translate-y-1/2 text-outline pointer-events-none z-10">search</span>
             <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari produk..."
-              className="h-12 w-full pl-12 pr-md rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary text-on-surface shadow-sm transition-all relative z-0" />
+              className="h-14 w-full pl-12 pr-md rounded-xl border border-outline-variant/30 bg-surface text-body-md focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-on-surface shadow-sm hover:bg-surface-container-lowest transition-all relative z-0" />
           </div>
           {isAdmin && cabangList.length > 0 && (
-            <div className="relative z-10">
-              <select
+            <div className="relative z-10 w-full sm:w-[200px]">
+              <CustomDropdown
+                placeholder="Semua Cabang"
+                options={[{ value: "", label: "Semua Cabang" }, ...cabangList.map(c => ({ value: c.id, label: c.nama }))]}
                 value={filterCabang}
-                onChange={(e) => setFilterCabang(e.target.value)}
-                className="h-12 px-md rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface shadow-sm transition-all w-full sm:w-auto min-w-[200px]"
-              >
-                <option value="">Semua Cabang</option>
-                {cabangList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nama}</option>
-                ))}
-              </select>
+                onChange={(val) => setFilterCabang(val)}
+              />
             </div>
           )}
           <button onClick={() => setShowForm(!showForm)}
-            className={`h-12 px-md rounded-xl text-label-md flex items-center gap-xs transition-all duration-200 active:scale-95 shadow-sm border-2 ${
+            className={`h-14 px-md rounded-xl text-label-md font-medium flex items-center gap-xs transition-all duration-300 shadow-sm ${
               showForm
-                ? "bg-surface-container-high text-on-surface-variant border-transparent hover:bg-surface-container-highest"
-                : "bg-primary text-on-primary border-primary hover:opacity-90 hover:shadow-md"
+                ? "bg-surface text-on-surface border border-outline-variant/30 hover:bg-surface-container-high"
+                : "bg-primary text-on-primary hover:shadow-md hover:scale-105"
             }`}>
             <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>{showForm ? "close" : "add"}</span>
-            {showForm ? "Tutup Form" : editingId ? "Edit Produk" : "Tambah Produk"}
+            {showForm ? "Tutup Form" : editingId ? (appMode === "resto" ? "Edit Menu" : "Edit Produk") : (appMode === "resto" ? "Tambah Menu" : "Tambah Produk")}
           </button>
           <button onClick={loadProducts}
-            className="h-12 px-md border-2 border-primary text-primary rounded-xl text-label-md flex items-center gap-xs hover:bg-primary/5 transition-all duration-200 active:scale-95 shadow-sm bg-surface-container-lowest">
+            className="h-14 w-14 flex items-center justify-center bg-surface border border-outline-variant/30 text-on-surface-variant rounded-xl hover:bg-surface-container-high hover:text-on-surface transition-all duration-300 shadow-sm">
             <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>refresh</span>
           </button>
         </div>
@@ -322,11 +336,11 @@ export default function StokPage() {
 
       {/* Add Product Form - Desktop Only */}
       {showForm && (
-        <div className="hidden lg:block mb-md bg-surface-container-lowest border border-outline-variant/20 rounded-xl p-md shadow-sm field-enter">
+        <div className="hidden lg:block mb-md bg-surface-container-lowest border border-outline-variant/20 rounded-2xl p-md shadow-sm field-enter">
           <div className="flex items-center justify-between mb-md">
             <h3 className="text-headline-md text-primary flex items-center gap-xs">
               <span className="material-symbols-outlined">{editingId ? "edit" : "add_circle"}</span>
-              {editingId ? "Edit Produk" : "Tambah Produk Baru"}
+              {editingId ? (appMode === "resto" ? "Edit Menu" : "Edit Produk") : (appMode === "resto" ? "Tambah Menu Baru" : "Tambah Produk Baru")}
             </h3>
             {editingId && (
               <button
@@ -338,18 +352,83 @@ export default function StokPage() {
               </button>
             )}
           </div>
-          <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-md">
-            {/* Nama Barang */}
+          <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-md relative z-10">
+            {/* Nama Barang / Menu */}
             <div className="space-y-xs">
-              <label className="text-label-md text-on-surface-variant block">Nama Barang *</label>
+              <label className="text-label-md text-on-surface-variant block font-semibold">{appMode === "resto" ? "Nama Menu *" : "Nama Barang *"}</label>
               <input type="text" required value={form.nama_barang}
                 onChange={(e) => setForm({ ...form, nama_barang: e.target.value })}
-                placeholder="Contoh: Beras" className={inputCls} />
+                placeholder={appMode === "resto" ? "Contoh: Nasi Goreng Spesial" : "Contoh: Beras"} className={inputCls} />
+            </div>
+
+            {/* Tipe Produk */}
+            {appMode !== "resto" && (
+              <div className="space-y-xs">
+                <label className="text-label-md text-on-surface-variant block font-semibold">Tipe Produk *</label>
+                <CustomDropdown
+                  options={TIPE_PRODUK_OPTIONS}
+                  value={form.tipe_produk || "retail"}
+                  onChange={(val) => setForm({ ...form, tipe_produk: val })}
+                />
+              </div>
+            )}
+
+            {/* Barcode / SKU */}
+            {appMode !== "resto" && (
+              <div className="space-y-xs">
+                <label className="text-label-md text-on-surface-variant block font-semibold">Barcode / SKU</label>
+                <div className="relative">
+                  <input type="text" value={form.sku_id || ""}
+                    onChange={(e) => setForm({ ...form, sku_id: e.target.value })}
+                    placeholder="Scan barcode disini" className={inputCls} style={{ paddingRight: '3rem' }} />
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen(true)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-primary hover:bg-primary hover:text-white p-2 rounded-lg transition-colors flex items-center justify-center group"
+                    title="Scan Barcode"
+                  >
+                    <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">qr_code_scanner</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Foto File Upload */}
+            <div className="space-y-xs">
+              <label className="text-label-md text-on-surface-variant block font-semibold">Foto {appMode === "resto" ? "Menu" : "Barang"} (Maks 2MB)</label>
+              <div className="flex gap-sm items-center">
+                <label className="cursor-pointer inline-flex items-center justify-center h-12 px-sm bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 rounded-lg text-label-sm font-medium transition-colors w-full">
+                  <span className="material-symbols-outlined mr-xs text-[18px]">upload</span>
+                  {form.image_url ? "Ganti Gambar" : "Upload Gambar"}
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (file) {
+                        if (file.size > 2 * 1024 * 1024) {
+                          setFormMsg({ type: "error", msg: "Ukuran gambar maksimal 2MB." });
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onloadend = () => setForm({ ...form, image_url: reader.result });
+                        reader.readAsDataURL(file);
+                      }
+                    }} 
+                    className="hidden" 
+                  />
+                </label>
+                {form.image_url && (
+                  <div className="w-12 h-12 rounded-lg border border-outline-variant/30 overflow-hidden shrink-0">
+                    <img src={form.image_url} alt="Preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Harga */}
             <div className="space-y-xs">
-              <label className="text-label-md text-on-surface-variant block">Harga Jual (Rp) *</label>
+              <label className="text-label-md text-on-surface-variant block font-semibold">Harga Jual (Rp) *</label>
               <input 
                 type="text"
                 inputMode="numeric"
@@ -367,9 +446,9 @@ export default function StokPage() {
             </div>
 
             {/* Modal (Harga Beli) - Hanya untuk Admin */}
-            {isAdmin && (
+            {isAdmin && appMode !== "resto" && (
               <div className="space-y-xs">
-                <label className="text-label-md text-on-surface-variant block flex items-center gap-xs">
+                <label className="text-label-md text-on-surface-variant block font-semibold flex items-center gap-xs">
                   Modal (Harga Beli)
                   <span className="material-symbols-outlined text-on-surface-variant opacity-50" style={{ fontSize: "16px" }} title="Harga modal tidak tampil di kasir/struk">info</span>
                 </label>
@@ -396,73 +475,75 @@ export default function StokPage() {
             )}
 
             {/* Satuan — Custom Modern Dropdown */}
-            <div className="space-y-xs relative" ref={dropdownRef}>
-              <label className="text-label-md text-on-surface-variant block">Satuan *</label>
-              <div
-                onClick={() => setSatuanOpen(!satuanOpen)}
-                className={`h-12 w-full px-md rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
-                  satuanOpen
-                    ? "border-primary bg-primary-container/10 ring-2 ring-primary/20"
-                    : "border-[#bfc9c1] bg-surface-container-low hover:border-primary/50 hover:bg-surface-container"
-                }`}
-              >
-                {(() => {
-                  const sel = SATUAN_OPTIONS.find((s) => s.value === form.satuan) || SATUAN_OPTIONS[0];
-                  return (
-                    <div className="flex items-center gap-sm">
-                      <span className="material-symbols-outlined text-primary" style={{ fontSize: "20px" }}>{sel.icon}</span>
-                      <span className="text-body-md text-on-surface font-medium">{sel.label}</span>
-                      <span className="text-label-sm px-xs py-[2px] bg-surface-container rounded-md text-on-surface-variant uppercase">{sel.abbr}</span>
-                    </div>
-                  );
-                })()}
-                <span
-                  className="material-symbols-outlined text-outline transition-transform duration-200"
-                  style={{ transform: satuanOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+            {appMode !== "resto" && (
+              <div className="space-y-xs relative" ref={dropdownRef}>
+                <label className="text-label-md text-on-surface-variant block font-semibold">Satuan *</label>
+                <div
+                  onClick={() => setSatuanOpen(!satuanOpen)}
+                  className={`h-12 w-full px-md rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
+                    satuanOpen
+                      ? "border-primary bg-primary-container/10 ring-2 ring-primary/20"
+                      : "border-[#bfc9c1] bg-surface-container-low hover:border-primary/50 hover:bg-surface-container"
+                  }`}
                 >
-                  expand_more
-                </span>
-              </div>
-
-              {/* Dropdown Menu */}
-              {satuanOpen && (
-                <div className="absolute top-[100%] left-0 w-full mt-xs bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-lg z-10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                  <div className="max-h-[240px] overflow-y-auto p-xs space-y-[2px]">
-                    {SATUAN_OPTIONS.map((s) => {
-                      const active = form.satuan === s.value;
-                      return (
-                        <div
-                          key={s.value}
-                          onClick={() => {
-                            setForm({ ...form, satuan: s.value });
-                            setSatuanOpen(false);
-                          }}
-                          className={`flex items-center gap-sm px-sm py-sm rounded-lg cursor-pointer transition-colors ${
-                            active
-                              ? "bg-primary text-on-primary font-bold"
-                              : "hover:bg-primary/10"
-                          }`}
-                        >
-                          <span
-                            className={`material-symbols-outlined ${active ? "text-on-primary" : "text-on-surface"}`}
-                            style={{ fontSize: "20px", fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}
-                          >
-                            {s.icon}
-                          </span>
-                          <span className={`text-body-md ${active ? "text-on-primary" : "text-on-surface"}`}>{s.label}</span>
-                          <span className={`ml-auto text-label-sm uppercase ${active ? "text-on-primary opacity-90" : "text-on-surface-variant"}`}>{s.abbr}</span>
-                          {active && <span className="material-symbols-outlined text-on-primary ml-xs" style={{ fontSize: "18px" }}>check</span>}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {(() => {
+                    const sel = SATUAN_OPTIONS.find((s) => s.value === form.satuan) || SATUAN_OPTIONS[0];
+                    return (
+                      <div className="flex items-center gap-sm">
+                        <span className="material-symbols-outlined text-primary" style={{ fontSize: "20px" }}>{sel.icon}</span>
+                        <span className="text-body-md text-on-surface font-medium">{sel.label}</span>
+                        <span className="text-label-sm px-xs py-[2px] bg-surface-container rounded-md text-on-surface-variant uppercase">{sel.abbr}</span>
+                      </div>
+                    );
+                  })()}
+                  <span
+                    className="material-symbols-outlined text-outline transition-transform duration-200"
+                    style={{ transform: satuanOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                  >
+                    expand_more
+                  </span>
                 </div>
-              )}
-            </div>
+
+                {/* Dropdown Menu */}
+                {satuanOpen && (
+                  <div className="absolute top-[100%] left-0 w-full mt-xs bg-surface-container-lowest rounded-lg border border-outline-variant/30 shadow-lg z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="max-h-[240px] overflow-y-auto p-xs space-y-[2px]">
+                      {SATUAN_OPTIONS.map((s) => {
+                        const active = form.satuan === s.value;
+                        return (
+                          <div
+                            key={s.value}
+                            onClick={() => {
+                              setForm({ ...form, satuan: s.value });
+                              setSatuanOpen(false);
+                            }}
+                            className={`flex items-center gap-sm px-sm py-sm rounded-lg cursor-pointer transition-colors ${
+                              active
+                                ? "bg-primary text-on-primary font-bold"
+                                : "hover:bg-primary/10"
+                            }`}
+                          >
+                            <span
+                              className={`material-symbols-outlined ${active ? "text-on-primary" : "text-on-surface"}`}
+                              style={{ fontSize: "20px", fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}
+                            >
+                              {s.icon}
+                            </span>
+                            <span className={`text-body-md ${active ? "text-on-primary" : "text-on-surface"}`}>{s.label}</span>
+                            <span className={`ml-auto text-label-sm uppercase ${active ? "text-on-primary opacity-90" : "text-on-surface-variant"}`}>{s.abbr}</span>
+                            {active && <span className="material-symbols-outlined text-on-primary ml-xs" style={{ fontSize: "18px" }}>check</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Stok Awal */}
             <div className="space-y-xs">
-              <label className="text-label-md text-on-surface-variant block">Stok Awal</label>
+              <label className="text-label-md text-on-surface-variant block font-semibold">Stok Awal</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -475,7 +556,7 @@ export default function StokPage() {
                 className={inputCls} />
               {form.stok && (
                 <p className="text-label-sm text-on-surface-variant">
-                  Stok awal: <strong>{form.stok} {form.satuan}</strong>
+                  Stok awal: <strong>{form.stok} {appMode === "resto" ? "porsi" : form.satuan}</strong>
                 </p>
               )}
             </div>
@@ -483,18 +564,13 @@ export default function StokPage() {
             {/* Pilih Cabang (hanya untuk admin) */}
             {isAdmin && (
               <div className="space-y-xs md:col-span-2 lg:col-span-4">
-                <label className="text-label-md text-on-surface-variant block">Cabang Tujuan *</label>
-                <select
-                  required
+                <label className="text-label-md text-on-surface-variant block font-semibold">Cabang Tujuan *</label>
+                <CustomDropdown
+                  placeholder="Pilih Cabang"
+                  options={cabangList.map(c => ({ value: c.id, label: c.nama }))}
                   value={form.cabang_id}
-                  onChange={(e) => setForm({ ...form, cabang_id: e.target.value })}
-                  className={inputCls}
-                >
-                  <option value="">Pilih Cabang</option>
-                  {cabangList.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nama}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setForm({ ...form, cabang_id: val })}
+                />
               </div>
             )}
 
@@ -513,7 +589,7 @@ export default function StokPage() {
               type="submit"
               disabled={saving || !form.nama_barang.trim() || !form.harga || (isAdmin && !form.cabang_id)}
               onClick={handleSave}
-              className="w-full h-12 bg-primary text-on-primary rounded-xl text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+              className="w-full h-12 bg-primary text-on-primary rounded-lg text-label-md font-bold flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               {saving ? (
                 <>
@@ -525,7 +601,7 @@ export default function StokPage() {
                   <span className="material-symbols-outlined" style={{ fontSize: "20px", fontVariationSettings: "'FILL' 1" }}>
                     {editingId ? "check_circle" : "save"}
                   </span>
-                  {editingId ? "Update Produk" : "Simpan Produk"}
+                  {editingId ? (appMode === "resto" ? "Update Menu" : "Update Produk") : (appMode === "resto" ? "Simpan Menu" : "Simpan Produk")}
                 </>
               )}
             </button>
@@ -534,8 +610,8 @@ export default function StokPage() {
       )}
 
       {/* Table */}
-      <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 overflow-hidden">
-        <div className="p-md bg-surface-container border-b border-outline-variant/20 flex items-center justify-between">
+      <div className="bg-surface rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
+        <div className="p-md bg-surface-container-lowest border-b border-outline-variant/20 flex items-center justify-between">
           <h3 className="text-headline-md text-on-surface">Daftar Produk</h3>
           <span className="text-label-sm text-on-surface-variant">{filtered.length} produk</span>
         </div>
@@ -618,15 +694,15 @@ export default function StokPage() {
                           <div className="flex items-center justify-center gap-xs">
                             <button
                               onClick={() => handleEdit(p)}
-                              className="w-8 h-8 flex items-center justify-center text-primary hover:bg-primary-container rounded-lg transition-all"
+                              className="w-10 h-10 flex items-center justify-center text-primary bg-primary/10 hover:bg-primary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
                               title="Edit"
                             >
                               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>edit</span>
                             </button>
                             <button
                               onClick={() => handleDelete(p.id)}
-                              className="w-8 h-8 flex items-center justify-center text-error hover:bg-error-container rounded-lg transition-all"
-                              title="Hapus"
+                              className="w-10 h-10 flex items-center justify-center text-primary bg-primary/10 hover:bg-primary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
+                              title="Hapus Produk"
                             >
                               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>delete</span>
                             </button>
@@ -686,7 +762,7 @@ export default function StokPage() {
         onConfirm={confirmModal.onConfirm}
         title="Konfirmasi Hapus"
         message={confirmModal.message}
-        type="danger"
+        type="info"
         confirmText="Ya, Hapus"
         cancelText="Batal"
       />
@@ -704,6 +780,14 @@ export default function StokPage() {
         onCancelEdit={handleCancelEdit}
         isAdmin={isAdmin}
         cabangList={cabangList}
+        appMode={appMode}
+      />
+
+      {/* Scanner Barcode Modal (Desktop Form) */}
+      <SimpleBarcodeScannerModal 
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScan={(text) => setForm({ ...form, sku_id: text })}
       />
     </main>
   );
