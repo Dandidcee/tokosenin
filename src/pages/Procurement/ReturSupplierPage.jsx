@@ -3,6 +3,8 @@ import api from "../../lib/axios";
 import { rupiah as formatRp } from "../../config";
 import { useAuth } from "../../context/AuthContext";
 import CustomDropdown from "../../components/CustomDropdown";
+import AlertModal from "../../components/AlertModal";
+import ConfirmModal from "../../components/ConfirmModal";
 
 export default function ReturSupplierPage() {
   const { kasir } = useAuth();
@@ -27,6 +29,12 @@ export default function ReturSupplierPage() {
   const [selectedProduct, setSelectedProduct] = useState("");
   const [qty, setQty] = useState(1);
   const [reason, setReason] = useState("");
+  
+  const [alertData, setAlertData] = useState({ isOpen: false, type: "error", title: "", message: "" });
+  const showAlert = (message, type = "error", title = "Perhatian") => setAlertData({ isOpen: true, type, title, message });
+
+  const [confirmData, setConfirmData] = useState({ isOpen: false, message: "", onConfirm: null });
+  const showConfirm = (message, onConfirm) => setConfirmData({ isOpen: true, message, onConfirm });
 
   useEffect(() => {
     fetchData();
@@ -52,13 +60,13 @@ export default function ReturSupplierPage() {
   };
 
   const handleAddProduct = () => {
-    if (!selectedProduct) return alert("Pilih produk!");
-    if (qty <= 0) return alert("Qty tidak valid!");
+    if (!selectedProduct) return showAlert("Pilih produk!");
+    if (qty <= 0) return showAlert("Qty tidak valid!");
     
     const prod = products.find(p => p.id === selectedProduct);
     if (!prod) return;
 
-    if (qty > prod.stok) return alert(`Qty melebihi stok yang ada! Stok saat ini: ${prod.stok}`);
+    if (qty > prod.stok) return showAlert(`Qty melebihi stok yang ada! Stok saat ini: ${prod.stok}`);
 
     setReturItems([...returItems, {
       product_id: prod.id,
@@ -80,28 +88,29 @@ export default function ReturSupplierPage() {
 
   const handleSubmitRetur = async (e) => {
     e.preventDefault();
-    if (returItems.length === 0) return alert("Belum ada barang yang diretur!");
-    if (!formData.supplier_id) return alert("Pilih supplier tujuan!");
+    if (returItems.length === 0) return showAlert("Belum ada barang yang diretur!");
+    if (!formData.supplier_id) return showAlert("Pilih supplier tujuan!");
 
-    if (!window.confirm("Perhatian: Melakukan retur akan MENGURANGI STOK BARANG saat ini. Lanjutkan?")) return;
-
-    try {
-      await api.post("/procurement/retur", {
-        ...formData,
-        items: returItems
-      });
-      alert("Retur ke Supplier berhasil dicatat! Stok barang otomatis dikurangi.");
-      setActiveTab("list");
-      setReturItems([]);
-      setFormData({ supplier_id: "", cabang_id: "", retur_date: new Date().toISOString().split('T')[0], notes: "" });
-      fetchData();
-    } catch (err) {
-      alert("Gagal mencatat retur");
-    }
+    showConfirm("Perhatian: Melakukan retur akan MENGURANGI STOK BARANG saat ini. Lanjutkan?", async () => {
+      try {
+        await api.post("/procurement/retur", {
+          ...formData,
+          items: returItems
+        });
+        showAlert("Retur ke Supplier berhasil dicatat! Stok barang otomatis dikurangi.", "success", "Berhasil");
+        setActiveTab("list");
+        setReturItems([]);
+        setFormData({ supplier_id: "", cabang_id: "", retur_date: new Date().toISOString().split('T')[0], notes: "" });
+        fetchData();
+      } catch (err) {
+        showAlert("Gagal mencatat retur");
+      }
+    });
   };
 
   return (
-    <div className="pt-20 px-4 md:px-8 pb-20 max-w-7xl mx-auto space-y-6 lg:ml-[var(--sidebar-width)] transition-all duration-300">
+    <>
+      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-8 space-y-6 min-h-[100dvh] animate-in fade-in slide-in-from-bottom-4 duration-500">
       
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -112,13 +121,13 @@ export default function ReturSupplierPage() {
         <div className="flex bg-surface-container rounded-xl p-1">
           <button 
             onClick={() => setActiveTab("list")}
-            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'list' ? 'bg-surface shadow-sm text-primary' : 'text-on-surface-variant'}`}
+            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'list' ? 'bg-primary shadow-sm text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
           >
             Riwayat Retur
           </button>
           <button 
             onClick={() => setActiveTab("create")}
-            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'create' ? 'bg-surface shadow-sm text-primary' : 'text-on-surface-variant'}`}
+            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'create' ? 'bg-primary shadow-sm text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
           >
             + Buat Retur Baru
           </button>
@@ -164,8 +173,8 @@ export default function ReturSupplierPage() {
             <div className="bg-surface p-6 rounded-2xl border border-outline-variant/30">
               <h2 className="text-title-md font-bold mb-4">Pilih Barang yang Diretur</h2>
               
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
-                <div className="md:col-span-5">
+              <div className="flex flex-wrap items-start gap-4 mb-6">
+                <div className="flex-auto min-w-[250px] w-full lg:w-auto">
                   <label className="text-xs font-bold text-on-surface-variant mb-1 block">Produk (Stok Tersedia)</label>
                   <CustomDropdown
                     options={products.map(p => ({ value: p.id, label: `${p.nama_barang} (Stok: ${p.stok})` }))}
@@ -175,16 +184,16 @@ export default function ReturSupplierPage() {
                     className="h-12 rounded-xl"
                   />
                 </div>
-                <div className="md:col-span-2">
+                <div className="flex-1 min-w-[100px] w-full sm:w-auto">
                   <label className="text-xs font-bold text-on-surface-variant mb-1 block">Qty</label>
                   <input type="number" min="1" value={qty} onChange={e => setQty(e.target.value)} className="w-full h-12 px-3 rounded-xl border border-outline-variant/50 bg-surface focus:ring-2 focus:ring-primary outline-none text-center" />
                 </div>
-                <div className="md:col-span-3">
+                <div className="flex-1 min-w-[150px] w-full sm:w-auto">
                   <label className="text-xs font-bold text-on-surface-variant mb-1 block">Alasan Retur</label>
                   <input type="text" placeholder="Misal: Rusak/Kadaluarsa" value={reason} onChange={e => setReason(e.target.value)} className="w-full h-12 px-3 rounded-xl border border-outline-variant/50 bg-surface focus:ring-2 focus:ring-primary outline-none" />
                 </div>
-                <div className="md:col-span-2 flex items-end">
-                  <button type="button" onClick={handleAddProduct} className="w-full h-12 px-4 bg-error/20 text-error rounded-xl font-bold hover:bg-error hover:text-onError transition-colors">Tambah</button>
+                <div className="w-full md:w-auto flex items-end lg:pt-[22px]">
+                  <button type="button" onClick={handleAddProduct} className="w-full h-12 px-8 bg-primary text-on-primary rounded-xl font-bold hover:opacity-90 transition-opacity">Tambah</button>
                 </div>
               </div>
 
@@ -254,7 +263,7 @@ export default function ReturSupplierPage() {
                 <textarea rows="3" value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="w-full p-3 rounded-xl border border-outline-variant/50 bg-surface focus:ring-2 focus:ring-primary outline-none"></textarea>
               </div>
 
-              <button type="submit" className="w-full py-4 bg-error text-onError rounded-xl font-bold hover:opacity-90 transition-opacity mt-4 flex items-center justify-center gap-2">
+              <button type="submit" className="w-full py-4 bg-primary text-on-primary rounded-xl font-bold hover:opacity-90 transition-opacity mt-4 flex items-center justify-center gap-2">
                 <span className="material-symbols-outlined">local_shipping</span>
                 Kirim Retur ke Supplier
               </button>
@@ -262,6 +271,23 @@ export default function ReturSupplierPage() {
           </div>
         </div>
       )}
-    </div>
+      
+      </main>
+
+      {/* Custom Modals */}
+      <AlertModal 
+        isOpen={alertData.isOpen} 
+        onClose={() => setAlertData({ ...alertData, isOpen: false })} 
+        title={alertData.title} 
+        message={alertData.message} 
+        type={alertData.type} 
+      />
+      <ConfirmModal 
+        isOpen={confirmData.isOpen} 
+        onClose={() => setConfirmData({ ...confirmData, isOpen: false })} 
+        onConfirm={confirmData.onConfirm} 
+        message={confirmData.message} 
+      />
+    </>
   );
 }

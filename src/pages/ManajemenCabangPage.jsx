@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { fetchCabangList, addCabang, updateCabang, deleteCabang } from "../services/productService";
+import { fetchCabangList, addCabang, updateCabang, deleteCabang, fetchPengaturan } from "../services/productService";
 import LoadingDots from "../components/LoadingDots";
+import FeatureGate from "../components/FeatureGate";
 
 export default function ManajemenCabangPage() {
   const [cabangList, setCabangList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCabang, setEditingCabang] = useState(null);
+  const [multiCabangUnlocked, setMultiCabangUnlocked] = useState(false);
   
   // Form State
   const [nama, setNama] = useState("");
@@ -22,8 +24,12 @@ export default function ManajemenCabangPage() {
   async function loadCabang() {
     setLoading(true);
     try {
-      const data = await fetchCabangList();
+      const [data, pengaturan] = await Promise.all([
+        fetchCabangList(),
+        fetchPengaturan()
+      ]);
       setCabangList(data || []);
+      setMultiCabangUnlocked(pengaturan?.limits?.multi_cabang ?? false);
     } catch (err) {
       console.error(err);
     } finally {
@@ -112,13 +118,15 @@ export default function ManajemenCabangPage() {
 
       {/* Toolbar */}
       <div className="flex justify-end gap-sm mb-md">
-        <button
-          onClick={() => handleOpenModal()}
-          className="h-14 px-md bg-primary text-on-primary rounded-xl text-label-md font-medium flex items-center gap-xs hover:shadow-md hover:scale-105 transition-all duration-300 shadow-sm"
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>add_business</span>
-          <span className="hidden sm:inline">Tambah Cabang</span>
-        </button>
+        <FeatureGate isLocked={!multiCabangUnlocked && cabangList.length > 0} featureName="Multi-Cabang" requiredTier="Pro">
+          <button
+            onClick={() => handleOpenModal()}
+            className="h-14 px-md bg-primary text-on-primary rounded-xl text-label-md font-medium flex items-center gap-xs hover:shadow-md hover:scale-105 transition-all duration-300 shadow-sm"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>add_business</span>
+            <span className="hidden sm:inline">Tambah Cabang</span>
+          </button>
+        </FeatureGate>
       </div>
 
       {/* Table */}

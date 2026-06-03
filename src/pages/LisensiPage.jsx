@@ -286,7 +286,7 @@ export default function LisensiPage() {
       {/* ===== BELUM PUNYA LISENSI ===== */}
       <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
         <div className="flex flex-col sm:flex-row items-center gap-5">
-          <div className="w-12 h-12 bg-primary-container text-primary rounded-xl flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 bg-primary text-on-primary rounded-xl flex items-center justify-center shrink-0">
             <span className="material-symbols-outlined text-[26px]">shopping_cart</span>
           </div>
           <div className="flex-1 text-center sm:text-left">

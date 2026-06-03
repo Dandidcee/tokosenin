@@ -35,7 +35,6 @@ const menuSections = [
   {
     title: "MASTER DATA",
     items: [
-      { to: "/manajemen-pelanggan", icon: "group", label: "Pelanggan & Member", filled: false, adminOnly: false, memberOnly: true },
       { to: "/manajemen-supplier", icon: "local_shipping", label: "Manajemen Supplier", filled: false, adminOnly: true },
       { to: "/manajemen-kasir", icon: "manage_accounts", label: "Manajemen Kasir", filled: false, adminOnly: true },
       { to: "/manajemen-cabang", icon: "store", label: "Manajemen Cabang", filled: false, adminOnly: true, cabangOnly: true },
@@ -48,6 +47,17 @@ const menuSections = [
       { to: "/stok", icon: "inventory_2", label: "Manajemen Stok", filled: false, adminOnly: false },
       { to: "/stok-opname", icon: "fact_check", label: "Stock Opname", filled: false, adminOnly: true },
       { to: "/mutasi-stok", icon: "swap_horiz", label: "Mutasi Stok", filled: false, adminOnly: true },
+    ]
+  },
+  {
+    title: "CRM & PRICING",
+    items: [
+      { to: "/manajemen-pelanggan", icon: "workspace_premium", label: "Member", filled: false, adminOnly: false, memberOnly: true },
+      { to: "/promo-harga", icon: "price_change", label: "Promo Harga", filled: false, adminOnly: true },
+      { to: "/manajemen-voucher", icon: "payment", label: "Voucher Customer", filled: false, adminOnly: true },
+      { to: "/segment-customer", icon: "groups", label: "Segment Customer", filled: false, adminOnly: true },
+      { to: "/campaign-crm", icon: "campaign", label: "Campaign CRM", filled: false, adminOnly: true },
+      { to: "/reminder-crm", icon: "info", label: "Reminder CRM", filled: false, adminOnly: true },
     ]
   },
   {
@@ -175,18 +185,42 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
         {/* Nav links */}
         <nav className="flex-grow py-md space-y-4 overflow-y-auto px-sm pb-20">
           {menuSections.map((section, sIdx) => {
-            const visibleItems = section.items.filter(item => {
-              if (item.adminOnly && !isAdmin) return false;
-              if (item.proOnly && !["pro", "vip"].includes(licenseTier)) return false;
-              if (item.cabangOnly && !modeCabangAktif) return false;
-              if (item.memberOnly && !modeMemberAktif) return false;
+            const visibleItems = section.items.map(item => {
+              let isHidden = false;
+              let isLocked = false;
+              let requiredTier = 'Standard';
+
+              // Admin menus are completely hidden for non-admins
+              if (item.adminOnly && !isAdmin) isHidden = true;
+              
+              // Dapur menus logic
               if (item.dapurOnly) {
-                if (!restoUnlocked) return false;
-                if (!isAdmin && kasir?.role !== "dapur") return false;
+                if (!restoUnlocked) {
+                  isLocked = true;
+                  requiredTier = 'Pro';
+                }
+                if (!isAdmin && kasir?.role !== "dapur") isHidden = true;
               }
-              if (!isAdmin && isDapur && !item.dapurOnly) return false;
-              return true;
-            });
+              if (!isAdmin && isDapur && !item.dapurOnly) isHidden = true;
+
+              // Feature locking for admins
+              if (isAdmin) {
+                if (item.proOnly && !["pro", "vip"].includes(licenseTier)) {
+                  isLocked = true;
+                  requiredTier = 'Pro';
+                }
+                if (item.cabangOnly && !modeCabangAktif) {
+                  isLocked = true;
+                  requiredTier = 'Pro';
+                }
+                if (item.memberOnly && !modeMemberAktif) {
+                  isLocked = true;
+                  requiredTier = 'Standard';
+                }
+              }
+
+              return { ...item, isHidden, isLocked, requiredTier };
+            }).filter(item => !item.isHidden);
 
             if (visibleItems.length === 0) return null;
 
@@ -203,15 +237,27 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
                 {visibleItems.map((item) => (
                   <NavLink
                     key={item.to}
-                    to={item.to}
+                    to={item.isLocked ? '#' : item.to}
                     end={item.to === "/"}
-                    onClick={handleNavClick}
+                    onClick={(e) => {
+                      if (item.isLocked) {
+                        e.preventDefault();
+                        setAlertModal({
+                          isOpen: true,
+                          title: "Fitur Terkunci",
+                          message: `Fitur ${item.label} khusus untuk paket lisensi ${item.requiredTier} ke atas. Silakan upgrade lisensi Anda.`,
+                          type: "warning"
+                        });
+                      } else {
+                        handleNavClick();
+                      }
+                    }}
                     className={({ isActive }) =>
                       `flex items-center py-sm rounded-lg text-label-md transition-all duration-200 border-2 ${isCollapsed ? 'justify-center px-0 gap-0' : 'gap-xs px-md'} ${
-                        isActive
+                        isActive && !item.isLocked
                           ? "bg-primary text-on-primary border-primary shadow-md scale-105 font-bold"
                           : "bg-surface-container text-on-surface-variant border-transparent hover:bg-surface-container-high hover:border-outline-variant/30"
-                      }`
+                      } ${item.isLocked ? 'opacity-60 grayscale' : ''}`
                     }
                     title={isCollapsed ? item.label : undefined}
                   >
@@ -219,13 +265,16 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
                       <>
                         <span
                           className="material-symbols-outlined text-[22px] shrink-0"
-                          style={{ fontVariationSettings: isActive && item.filled ? "'FILL' 1" : "'FILL' 0" }}
+                          style={{ fontVariationSettings: isActive && item.filled && !item.isLocked ? "'FILL' 1" : "'FILL' 0" }}
                         >
                           {item.icon}
                         </span>
                         <span className={`text-label-md whitespace-nowrap transition-all duration-300 ${isCollapsed ? 'w-0 opacity-0 overflow-hidden ml-0' : 'w-auto opacity-100 ml-2'}`}>
                           {item.label}
                         </span>
+                        {item.isLocked && !isCollapsed && (
+                          <span className="material-symbols-outlined text-[16px] ml-auto text-error">lock</span>
+                        )}
                       </>
                     )}
                   </NavLink>

@@ -22,7 +22,7 @@ import MidtransPaymentModal from "./MidtransPaymentModal";
 import BarcodeScannerModal from "./BarcodeScannerModal";
 import { useAuth } from "../context/AuthContext";
 import LoadingDots from "../components/LoadingDots";
-
+import useBarcodeScanner from "../hooks/useBarcodeScanner";
 const QUICK_AMOUNTS = [20000, 50000, 100000];
 const inputCls = "h-12 w-full rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-md px-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all text-on-surface placeholder:text-outline";
 
@@ -147,6 +147,12 @@ export default function KasirPage() {
   const [dueDate, setDueDate]         = useState("");
   const [bankList, setBankList]       = useState([]);
   
+  // Voucher state
+  const [voucherInput, setVoucherInput] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [voucherError, setVoucherError] = useState("");
+  const [voucherLoading, setVoucherLoading] = useState(false);
+  
   // UI state
   const [productOpen, setProductOpen] = useState(false);
   const [productSearch, setProductSearch] = useState("");
@@ -155,7 +161,6 @@ export default function KasirPage() {
   
   // Scanner state
   const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
-  const [barcodeInput, setBarcodeInput] = useState("");
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -261,34 +266,7 @@ export default function KasirPage() {
     }
   };
 
-  useEffect(() => {
-    // Only listen if scanner is active in settings (or fallback to always active if user wants)
-    let timer;
-    const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
-        return;
-      }
-      
-      if (e.key === 'Enter') {
-        if (barcodeInput) {
-          handleBarcodeScan(barcodeInput);
-          setBarcodeInput("");
-        }
-      } else if (e.key.length === 1) { // Huruf/angka
-        setBarcodeInput(prev => prev + e.key);
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          setBarcodeInput(""); 
-        }, 100); 
-      }
-    };
-    
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      clearTimeout(timer);
-    };
-  }, [barcodeInput, products]);
+  const { isScanning } = useBarcodeScanner(handleBarcodeScan, { maxDelay: 80, minLength: 3 });
 
   // Load cabang dan kasir untuk admin (hanya sekali)
   useEffect(() => {
@@ -565,8 +543,11 @@ export default function KasirPage() {
   const poinDipakai = gunakanPoin ? poinBisaDipakai : 0;
   const diskonPoinRp = poinDipakai * pengaturan.member_rasio_tukar_poin;
 
+  // Diskon Voucher
+  const diskonVoucherRp = appliedVoucher ? appliedVoucher.diskon_rp : 0;
+
   // Total setelah semua diskon
-  const totalSetelahDiskon = Math.max(0, totalCart - diskonGlobalRp - diskonPoinRp);
+  const totalSetelahDiskon = Math.max(0, totalCart - diskonGlobalRp - diskonPoinRp - diskonVoucherRp);
 
   // Poin yang akan didapat dari transaksi ini
   const poinDidapat = pengaturan.mode_member_aktif && selectedPelanggan && pengaturan.member_rasio_dapat_poin > 0
@@ -578,6 +559,34 @@ export default function KasirPage() {
 
   const showToast = (type, msg) => setToast({ type, msg });
   const clearToast = () => setToast(null);
+
+  // ── Voucher Handlers ────────────────────────────────
+  const handleApplyVoucher = async () => {
+    if (!voucherInput.trim()) return;
+    setVoucherLoading(true);
+    setVoucherError("");
+    try {
+      const res = await api.post("/vouchers/validate", {
+        kode_voucher: voucherInput.trim(),
+        total_pembelian: totalCart,
+        pelanggan_id: selectedPelanggan ? selectedPelanggan.id : null
+      });
+      setAppliedVoucher(res.data);
+      setVoucherInput("");
+      showToast("success", "Voucher berhasil digunakan!");
+    } catch (err) {
+      setVoucherError(err.response?.data?.message || "Gagal memvalidasi voucher");
+      setAppliedVoucher(null);
+    } finally {
+      setVoucherLoading(false);
+    }
+  };
+
+  const handleRemoveVoucher = () => {
+    setAppliedVoucher(null);
+    setVoucherInput("");
+    setVoucherError("");
+  };
 
   // ── Handlers ────────────────────────────────────────
   const handleAddToCart = () => {
@@ -774,43 +783,59 @@ export default function KasirPage() {
     // Generate order number SEKARANG (tepat sebelum dipakai)
     const newOrderNumber = await generateOrderNumber();
 
-    // Jika metode midtrans, langsung buka Midtrans modal
+    // Jika metode midtrans, simpan ke DB dulu dengan status 'pending', lalu buka Midtrans modal
     if (metode === "midtrans") {
-      setLastTx({
-        orderNumber: newOrderNumber,
-        items: cartWithGrosir,
-        totalCart,
-        diskonGlobalRp,
-        diskonGlobalNama: pengaturan.diskon_global_nama,
-        diskonPoinRp,
-        poinDipakai,
-        poinDidapat,
-        totalHarga: totalSetelahDiskon,
-        namaKasir: selectedKasir?.nama_lengkap || "Unknown",
-        cabangId: isAdmin ? adminCabangId : kasir?.cabang_id,
-        namaCabang: selectedCabang?.nama || null,
-        namaToko: namaTokoGlobal || "Toko Senin",
-        pelanggan: selectedPelanggan,
-        metode,
-        _payload: {
-          order_number      : newOrderNumber,
-          subtotal          : totalCart,
-          total_harga       : totalSetelahDiskon,
-          metode_pembayaran : metode,
-          nama_kasir        : selectedKasir?.nama_lengkap || "Unknown",
-          kasir_id          : isAdmin ? adminKasirId : (kasir?.id || null),
-          cabang_id         : isAdmin ? adminCabangId : (kasir?.cabang_id || null),
-          nama_cabang       : selectedCabang?.nama || null,
-          pelanggan_id      : selectedPelanggan?.id || null,
-          poin_didapat      : poinDidapat,
-          poin_dipakai      : poinDipakai,
-          diskon_global_rp  : diskonGlobalRp,
-          diskon_poin_rp    : diskonPoinRp,
-          due_date          : metode === "Tempo" ? dueDate : null,
-          items             : cart,
-        }
-      });
-      setMidtransModalOpen(true);
+      const payload = {
+        order_number      : newOrderNumber,
+        subtotal          : totalCart,
+        total_harga       : totalSetelahDiskon,
+        metode_pembayaran : 'midtrans',
+        nama_bank         : null,
+        jumlah_bayar      : 0,
+        kembalian         : null,
+        nama_kasir        : selectedKasir?.nama_lengkap || "Unknown",
+        kasir_id          : isAdmin ? adminKasirId : (kasir?.id || null),
+        cabang_id         : isAdmin ? adminCabangId : (kasir?.cabang_id || null),
+        nama_cabang       : selectedCabang?.nama || null,
+        pelanggan_id      : selectedPelanggan?.id || null,
+        poin_didapat      : poinDidapat,
+        poin_dipakai      : poinDipakai,
+        diskon_global_rp  : diskonGlobalRp,
+        diskon_poin_rp    : diskonPoinRp,
+        no_meja           : tipePesanan === 'takeaway' ? 'Takeaway' : noMeja,
+        order_status      : 'menunggu',
+        payment_status    : 'pending',
+        items             : cart,
+      };
+
+      setSubmitting(true);
+      try {
+        await saveTransaction(payload);
+        
+        setLastTx({
+          orderNumber: newOrderNumber,
+          items: cartWithGrosir,
+          totalCart,
+          diskonGlobalRp,
+          diskonGlobalNama: pengaturan.diskon_global_nama,
+          diskonPoinRp,
+          poinDipakai,
+          poinDidapat,
+          totalHarga: totalSetelahDiskon,
+          namaKasir: selectedKasir?.nama_lengkap || "Unknown",
+          cabangId: isAdmin ? adminCabangId : kasir?.cabang_id,
+          namaCabang: selectedCabang?.nama || null,
+          namaToko: namaTokoGlobal || "Toko Senin",
+          pelanggan: selectedPelanggan,
+          metode,
+          _payload: payload
+        });
+        setMidtransModalOpen(true);
+      } catch (err) {
+        showToast("error", "Gagal menyimpan transaksi awal: " + (err.message || ""));
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
     
@@ -969,18 +994,8 @@ export default function KasirPage() {
     setSubmitting(true);
     
     try {
-      // Update payload dengan Midtrans info
-      const payload = {
-        ...lastTx._payload,
-        payment_status: 'success',
-        midtrans_transaction_id: result.transaction_id,
-        midtrans_payment_type: result.payment_type,
-        midtrans_transaction_time: result.transaction_time,
-        midtrans_response: result,
-      };
-      
-      // BARU SIMPAN KE DATABASE SETELAH PEMBAYARAN BERHASIL
-      await saveTransaction(payload);
+      // Transaksi sudah disimpan sbg pending sebelumnya, Webhook akan mengupdate status ke success di backend.
+      // Di sini kita hanya perlu tampilkan sukses dan clear cart.
       
       // Update lastTx dengan payment type untuk ditampilkan di struk
       setLastTx(prev => ({
@@ -1010,18 +1025,7 @@ export default function KasirPage() {
     setSubmitting(true);
     
     try {
-      // Update payload dengan Midtrans info
-      const payload = {
-        ...lastTx._payload,
-        payment_status: 'pending',
-        midtrans_transaction_id: result.transaction_id,
-        midtrans_payment_type: result.payment_type,
-        midtrans_transaction_time: result.transaction_time,
-        midtrans_response: result,
-      };
-      
-      // SIMPAN KE DATABASE DENGAN STATUS PENDING (menunggu konfirmasi)
-      await saveTransaction(payload);
+      // Transaksi sudah disimpan sbg pending sebelumnya, Webhook akan mengupdate status di backend.
       
       showToast("info", "Pembayaran menunggu konfirmasi. Cek notifikasi untuk update status.");
       handleReset();
@@ -1317,16 +1321,6 @@ export default function KasirPage() {
 
         {/* ── LEFT: Product Form ── */}
         <div className="xl:col-span-7 flex flex-col gap-sm md:gap-gutter">
-          {/* Header Mobile - Hanya muncul di mobile, sembunyikan di desktop */}
-          <div className="md:hidden bg-surface text-on-surface p-4 border-b border-outline-variant/20 mb-4 flex items-center justify-between shadow-sm">
-            <div>
-              <h2 className="text-headline-sm font-bold text-primary">Kasir</h2>
-              <p className="text-label-md text-on-surface-variant">{kasir?.nama_lengkap || "User"}</p>
-            </div>
-            <div className="bg-primary/10 text-primary p-2 rounded-lg">
-              <span className="material-symbols-outlined text-[28px]">point_of_sale</span>
-            </div>
-          </div>
           <div className="bg-surface-container-lowest p-sm md:p-gutter lg:p-md rounded-xl shadow-sm border border-outline-variant/20 hover:shadow-md transition-all duration-300">
 
             <div className="flex items-center justify-between mb-sm md:mb-md">
@@ -1787,6 +1781,25 @@ export default function KasirPage() {
 
             <div className="border-t border-outline-variant/30 pt-md mt-auto space-y-md">
               
+              {/* Bayar Belakangan Toggle (Piutang) */}
+              {selectedPelanggan && (
+                <div className="flex items-center justify-between p-4 bg-surface-container-lowest border border-outline-variant/30 rounded-xl mb-4 hover:bg-surface-container-low transition-colors">
+                  <div>
+                    <h4 className="text-label-md font-bold text-on-surface">Bayar Belakangan (Nota Barang)</h4>
+                    <p className="text-label-sm text-on-surface-variant mt-1">Tidak perlu bayar sekarang, catat sebagai piutang.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      className="sr-only peer" 
+                      checked={metode === 'Tempo'} 
+                      onChange={(e) => pickMetode(e.target.checked ? 'Tempo' : 'tunai')} 
+                    />
+                    <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+              )}
+
               {/* Payment Methods */}
               <div className="space-y-sm">
                 <label className="text-label-md text-on-surface-variant block">Metode Pembayaran</label>
@@ -1801,7 +1814,6 @@ export default function KasirPage() {
                     ...(pengaturan?.pembayaran_midtrans_aktif ? [{ id: "midtrans", label: "Midtrans", icon: "credit_card", desc: "QRIS & E-Wallet" }] : []),
                     ...(pengaturan?.pembayaran_qris_aktif ? [{ id: "qris_manual", label: "QRIS Manual", icon: "qr_code_2", desc: "Scan Manual" }] : []),
                     ...(pengaturan?.pembayaran_transfer_aktif ? [{ id: "transfer", label: "Transfer", icon: "account_balance", desc: "Manual Bank" }] : []),
-                    ...(selectedPelanggan ? [{ id: "Tempo", label: "Tempo", icon: "event_upcoming", desc: "Piutang/Kasbon" }] : []),
                   ].map(({ id, label, icon, desc }) => (
                     <button
                       key={id} type="button" onClick={() => pickMetode(id)}
@@ -2006,7 +2018,7 @@ export default function KasirPage() {
 
               {/* Gunakan Poin */}
               {pengaturan.mode_member_aktif && pengaturan.member_bisa_tukar_diskon && selectedPelanggan && Number(selectedPelanggan.point) > 0 && (
-                <div className="flex items-center justify-between p-sm rounded-lg bg-tertiary-container/20 border border-tertiary/20">
+                <div className="flex items-center justify-between p-sm rounded-lg bg-tertiary-container/20 border border-tertiary/20 mb-2">
                   <div>
                     <p className="text-label-md font-medium text-on-surface">Gunakan Poin</p>
                     <p className="text-label-sm text-on-surface-variant">Tukar {poinBisaDipakai} poin → hemat {rupiah(poinBisaDipakai * pengaturan.member_rasio_tukar_poin)}</p>
@@ -2017,6 +2029,49 @@ export default function KasirPage() {
                   </button>
                 </div>
               )}
+
+              {/* Voucher Promo */}
+              <div className="bg-surface-container-low p-sm rounded-lg border border-outline-variant/30 mb-2">
+                <label className="block text-label-sm font-semibold text-on-surface-variant mb-2">Voucher Promo</label>
+                {!appliedVoucher ? (
+                  <div className="flex gap-2">
+                    <input 
+                      type="text" 
+                      placeholder="Masukkan kode voucher" 
+                      value={voucherInput}
+                      onChange={(e) => {
+                        setVoucherInput(e.target.value.toUpperCase());
+                        if (voucherError) setVoucherError("");
+                      }}
+                      className="flex-1 h-10 px-3 rounded-lg border border-outline-variant/50 bg-surface-container-lowest text-label-md focus:outline-none focus:ring-2 focus:ring-primary uppercase"
+                    />
+                    <button 
+                      type="button" 
+                      onClick={handleApplyVoucher}
+                      disabled={!voucherInput.trim() || voucherLoading}
+                      className="h-10 px-4 bg-secondary text-on-secondary rounded-lg text-label-sm font-bold hover:bg-secondary/90 disabled:opacity-50 transition-all flex items-center gap-1"
+                    >
+                      {voucherLoading ? (
+                         <span className="w-4 h-4 border-2 border-on-secondary border-t-transparent rounded-full animate-spin"></span>
+                      ) : "Terapkan"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between p-2 bg-primary-container/20 border border-primary/20 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-primary text-[20px]">local_offer</span>
+                      <div>
+                        <p className="text-label-md font-bold text-primary">{appliedVoucher.voucher.kode_voucher}</p>
+                        <p className="text-label-sm text-on-surface-variant">Potongan {rupiah(appliedVoucher.diskon_rp)}</p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={handleRemoveVoucher} className="w-8 h-8 flex items-center justify-center text-error hover:bg-error-container/50 rounded-md transition-colors">
+                      <span className="material-symbols-outlined text-[18px]">close</span>
+                    </button>
+                  </div>
+                )}
+                {voucherError && <p className="text-error text-label-sm mt-1 ml-1">{voucherError}</p>}
+              </div>
 
               {/* Tipe Pesanan & No Meja */}
               {(pengaturan?.app_mode === 'resto' || pengaturan?.app_mode === 'cafe') && (
@@ -2048,8 +2103,17 @@ export default function KasirPage() {
                 </div>
               )}
 
-              {/* Totals */}
+              {/* Total */}
               <div className="bg-surface-container-low p-md rounded-lg border border-outline-variant/30 space-y-2">
+                {diskonVoucherRp > 0 && (
+                  <div className="flex justify-between items-center text-primary font-medium animate-in fade-in pb-1 border-b border-outline-variant/20">
+                    <span className="text-label-md flex items-center gap-1">
+                       <span className="material-symbols-outlined text-[14px]">local_offer</span>
+                       Voucher Promo
+                    </span>
+                    <span className="text-body-md">- {rupiah(diskonVoucherRp)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center text-body-md text-on-surface-variant">
                   <span>Subtotal</span>
                   <span>{rupiah(totalCart)}</span>
@@ -2296,7 +2360,7 @@ export default function KasirPage() {
       <MobileCartModal
         isOpen={showMobileCart}
         onClose={() => setShowMobileCart(false)}
-        cart={cart}
+        cart={cartWithGrosir}
         onRemoveItem={removeFromCart}
         metode={metode}
         onChangeMetode={pickMetode}
@@ -2306,6 +2370,10 @@ export default function KasirPage() {
         onChangeNamaBank={setNamaBank}
         bankList={bankList}
         totalCart={totalCart}
+        totalSetelahDiskon={totalSetelahDiskon}
+        diskonGlobalRp={diskonGlobalRp}
+        diskonPoinRp={diskonPoinRp}
+        diskonVoucherRp={diskonVoucherRp}
         bayar={bayar}
         kembalian={kembalian}
         onSubmit={handleSubmit}
@@ -2315,12 +2383,33 @@ export default function KasirPage() {
         isAdmin={isAdmin}
         adminCabangId={adminCabangId}
         adminKasirId={adminKasirId}
-        pembayaranTunaiAktif={pengaturan.pembayaran_tunai_aktif}
-        pembayaranMidtransAktif={pengaturan.pembayaran_midtrans_aktif}
-        pembayaranQrisAktif={pengaturan.pembayaran_qris_aktif}
-        pembayaranTransferAktif={pengaturan.pembayaran_transfer_aktif}
-        qrisImageUrl={pengaturan.qris_image_url}
-        modeCabangAktif={pengaturan.mode_cabang_aktif}
+        pembayaranTunaiAktif={pengaturan?.pembayaran_tunai_aktif}
+        pembayaranMidtransAktif={pengaturan?.pembayaran_midtrans_aktif}
+        pembayaranQrisAktif={pengaturan?.pembayaran_qris_aktif}
+        pembayaranTransferAktif={pengaturan?.pembayaran_transfer_aktif}
+        qrisImageUrl={pengaturan?.qris_image_url}
+        modeCabangAktif={pengaturan?.mode_cabang_aktif}
+        pengaturan={pengaturan}
+        pelangganList={pelangganList}
+        selectedPelanggan={selectedPelanggan}
+        setSelectedPelanggan={setSelectedPelanggan}
+        poinBisaDipakai={poinBisaDipakai}
+        gunakanPoin={gunakanPoin}
+        setGunakanPoin={setGunakanPoin}
+        voucherInput={voucherInput}
+        setVoucherInput={setVoucherInput}
+        voucherError={voucherError}
+        setVoucherError={setVoucherError}
+        appliedVoucher={appliedVoucher}
+        handleApplyVoucher={handleApplyVoucher}
+        handleRemoveVoucher={handleRemoveVoucher}
+        voucherLoading={voucherLoading}
+        tipePesanan={tipePesanan}
+        setTipePesanan={setTipePesanan}
+        noMeja={noMeja}
+        setNoMeja={setNoMeja}
+        dueDate={dueDate}
+        setDueDate={setDueDate}
       />
 
       {/* Midtrans Payment Modal */}

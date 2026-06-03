@@ -478,10 +478,18 @@ function RegisterPanel({ onSuccess }) {
 function BrandingPanel({ isRegister }) {
   return (
     <div className="relative w-full h-full bg-primary overflow-hidden flex items-center justify-center">
-      {/* Dekorasi flat geometris */}
-      <div className="absolute inset-0 bg-primary z-0"></div>
+      {/* Background Image dari Unsplash */}
+      <div 
+        className="absolute inset-0 bg-cover bg-center z-0 scale-105"
+        style={{ backgroundImage: "url('https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1000&auto=format&fit=crop')" }}
+      ></div>
+      
+      {/* Dark Overlay supaya teks tetap terbaca elegan */}
+      <div className="absolute inset-0 bg-black/60 z-0"></div>
+      
+      {/* Skewed Overlay (Opsional untuk aksen) */}
       <div
-        className="absolute top-0 h-full w-1/2 bg-[#0e4e3b] opacity-40 z-0"
+        className="absolute top-0 h-full w-1/2 bg-black/30 z-0 backdrop-blur-md"
         style={{ right: isRegister ? "auto" : 0, left: isRegister ? 0 : "auto", transform: `skewX(${isRegister ? "15" : "-15"}deg)`, transformOrigin: isRegister ? "top-left" : "top-right" }}
       ></div>
 
@@ -494,10 +502,10 @@ function BrandingPanel({ isRegister }) {
             <p className="text-title-md opacity-90 leading-relaxed mb-10 font-medium">
               Sistem Point of Sales modern yang dirancang untuk memajukan usaha retail dan F&B Anda.
             </p>
-            <div className="flex items-center gap-4 p-4 bg-[#0e4e3b] rounded-2xl">
+            <div className="flex items-center gap-4 p-4 bg-black/40 backdrop-blur-md rounded-2xl border border-white/10">
               <div className="flex -space-x-3">
                 {["speed", "monitoring", "security"].map((icon) => (
-                  <div key={icon} className="w-11 h-11 rounded-full bg-primary border-2 border-[#0e4e3b] flex items-center justify-center">
+                  <div key={icon} className="w-11 h-11 rounded-full bg-primary border-2 border-black/50 flex items-center justify-center">
                     <span className="material-symbols-outlined text-[18px] text-on-primary">{icon}</span>
                   </div>
                 ))}
@@ -521,7 +529,7 @@ function BrandingPanel({ isRegister }) {
                 { icon: "workspace_premium", label: "Fitur premium sesuai paket lisensi" },
               ].map(({ icon, label }) => (
                 <div key={label} className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-[#0e4e3b] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center shrink-0">
                     <span className="material-symbols-outlined text-[18px] text-on-primary">{icon}</span>
                   </div>
                   <span className="text-label-lg font-medium text-on-primary opacity-90">{label}</span>

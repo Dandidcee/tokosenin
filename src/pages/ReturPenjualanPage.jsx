@@ -228,18 +228,17 @@ export default function ReturPenjualanPage() {
         </div>
       )}
 
-      {/* Modal Buat Retur */}
       {modalRetur && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="bg-surface w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl flex flex-col">
-            <div className="p-6 bg-primary text-on-primary flex justify-between items-center sticky top-0 z-10">
+          <div className="bg-surface w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden">
+            <div className="p-6 bg-primary text-on-primary flex justify-between items-center shrink-0">
               <h2 className="text-title-lg font-bold">Proses Retur Baru</h2>
               <button onClick={() => { setModalRetur(false); setTrxFound(null); setSearchInvoice(""); }} className="hover:bg-black/20 p-2 rounded-full transition-colors">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
             
-            <div className="p-6">
+            <div className="p-6 overflow-y-auto flex-1">
               {!trxFound ? (
                 <form onSubmit={handleSearchInvoice} className="space-y-4">
                   <p className="text-body-md text-on-surface-variant">Cari nomor transaksi asli yang ingin di retur (Contoh: TS-20260602-004)</p>
@@ -264,8 +263,8 @@ export default function ReturPenjualanPage() {
                       {returItems.map((item, idx) => (
                         <div key={idx} className="flex flex-col md:flex-row gap-4 items-center p-4 border border-outline-variant/30 rounded-xl bg-surface-container-lowest shadow-sm hover:border-primary/30 transition-colors">
                           <div className="flex-1 w-full md:w-auto">
-                            <div className="font-bold text-base text-on-surface mb-1">{item.name}</div>
-                            <div className="text-xs text-on-surface-variant font-medium">Harga: <span className="text-primary">{formatRp(item.price)}</span> &bull; Dibeli: {item.qty}</div>
+                            <div className="font-bold text-base text-on-surface mb-1">{item.nama || item.nama_barang}</div>
+                            <div className="text-xs text-on-surface-variant font-medium">Harga: <span className="text-primary">{formatRp(item.harga)}</span> &bull; Dibeli: {item.qty}</div>
                           </div>
                           
                           <div className="flex w-full md:w-auto gap-4 items-center border-t md:border-t-0 md:border-l border-outline-variant/20 pt-4 md:pt-0 md:pl-4">
@@ -318,7 +317,7 @@ export default function ReturPenjualanPage() {
                   <div className="bg-surface-container-high p-4 rounded-xl border border-outline-variant/30">
                     <p className="text-sm font-bold mb-1 text-on-surface-variant">Total Refund (Uang yang dikembalikan ke pelanggan):</p>
                     <p className="text-2xl font-black text-primary">
-                      {formatRp(returItems.reduce((acc, item) => acc + (item.return_qty * item.price), 0))}
+                      {formatRp(returItems.reduce((acc, item) => acc + (item.return_qty * (item.harga || 0)), 0))}
                     </p>
                     <p className="text-xs mt-2 text-on-surface-variant opacity-80">*Uang ini otomatis tercatat sebagai "Kas Keluar" di rekap shift Anda.</p>
                   </div>

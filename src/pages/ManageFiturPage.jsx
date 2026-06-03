@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { fetchPengaturan, updatePengaturan } from "../services/productService";
 import LoadingDots from "../components/LoadingDots";
+import FeatureGate from "../components/FeatureGate";
 
 const ToggleSwitch = ({ checked, onChange, label, description }) => (
   <div className="flex items-center justify-between p-sm border border-outline-variant/30 rounded-lg hover:bg-surface-container-lowest transition-colors">
@@ -25,7 +26,7 @@ export default function ManageFiturPage() {
   const [modeMemberAktif, setModeMemberAktif] = useState(false);
   const [modeBarcodeAktif, setModeBarcodeAktif] = useState(false);
   
-  const [licenseTier, setLicenseTier] = useState("basic");
+  const [limits, setLimits] = useState({});
   const [saving, setSaving] = useState(false);
   const [pesan, setPesan] = useState({ text: "", type: "" });
   const [loading, setLoading] = useState(true);
@@ -38,7 +39,7 @@ export default function ManageFiturPage() {
         setAppMode(data.app_mode || "retail");
         setModeMemberAktif(data.mode_member_aktif ?? false);
         setModeBarcodeAktif(data.mode_barcode_aktif ?? false);
-        setLicenseTier(data.license_tier || "basic");
+        setLimits(data.limits || {});
       } catch (error) {
         console.error("Gagal memuat pengaturan:", error);
       } finally {
@@ -69,22 +70,8 @@ export default function ManageFiturPage() {
 
   if (loading) return <div className="p-8 text-center text-on-surface">Memuat pengaturan fitur...</div>;
 
-  const isProOrVip = ["pro", "vip"].includes(licenseTier);
-
   if (!isAdmin) {
     return <div className="p-8 text-center text-error">Anda tidak memiliki akses ke halaman ini.</div>;
-  }
-
-  if (!isProOrVip) {
-    return (
-      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-margin-page min-h-screen">
-        <div className="bg-error/10 border border-error/30 text-error p-6 rounded-xl flex flex-col items-center justify-center text-center">
-          <span className="material-symbols-outlined text-[48px] mb-4">lock</span>
-          <h2 className="text-title-lg font-bold mb-2">Akses Ditolak</h2>
-          <p className="text-body-md">Halaman Manajemen Fitur hanya tersedia untuk lisensi Pro dan VIP.</p>
-        </div>
-      </main>
-    );
   }
 
   return (
@@ -97,7 +84,6 @@ export default function ManageFiturPage() {
             <h2 className="text-display-sm text-on-primary font-bold flex items-center gap-3 tracking-tight">
               <span className="material-symbols-outlined text-on-primary text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>extension</span>
               Manage Fitur
-              <span className="bg-white/20 text-white text-[12px] px-2 py-1 rounded-md font-bold uppercase tracking-wide border border-white/30">Pro / VIP</span>
             </h2>
             <p className="text-body-lg text-white/90 mt-2 max-w-2xl leading-relaxed">
               Pilih dan aktifkan modul ekstra sesuai dengan kebutuhan bisnis Anda.
@@ -107,42 +93,50 @@ export default function ManageFiturPage() {
 
         <div className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm border border-outline-variant/20 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <ToggleSwitch
-              label="Multi Cabang"
-              description="Aktifkan jika warung/toko Anda memiliki banyak cabang."
-              checked={modeCabangAktif}
-              onChange={(e) => setModeCabangAktif(e.target.checked)}
-            />
+            <FeatureGate isLocked={!limits.multi_cabang} featureName="Multi-Cabang" requiredTier="Pro">
+              <ToggleSwitch
+                label="Multi Cabang"
+                description="Aktifkan jika warung/toko Anda memiliki banyak cabang."
+                checked={modeCabangAktif}
+                onChange={(e) => setModeCabangAktif(e.target.checked)}
+              />
+            </FeatureGate>
 
-            <div className="flex items-center justify-between p-sm border border-outline-variant/30 rounded-lg hover:bg-surface-container-lowest transition-colors">
-              <div>
-                <p className="text-label-md text-on-surface font-semibold">Mode Restoran</p>
-                <p className="text-label-sm text-on-surface-variant">Aktifkan meja, KDS dapur, dan mode Resto.</p>
+            <FeatureGate isLocked={!limits.resto_unlocked} featureName="Mode Restoran" requiredTier="Pro">
+              <div className="flex items-center justify-between p-sm border border-outline-variant/30 rounded-lg hover:bg-surface-container-lowest transition-colors">
+                <div>
+                  <p className="text-label-md text-on-surface font-semibold">Mode Restoran</p>
+                  <p className="text-label-sm text-on-surface-variant">Aktifkan meja, KDS dapur, dan mode Resto.</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="sr-only peer" 
+                    checked={appMode === 'resto'} 
+                    onChange={(e) => setAppMode(e.target.checked ? 'resto' : 'retail')} 
+                  />
+                  <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                </label>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input 
-                  type="checkbox" 
-                  className="sr-only peer" 
-                  checked={appMode === 'resto'} 
-                  onChange={(e) => setAppMode(e.target.checked ? 'resto' : 'retail')} 
-                />
-                <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-              </label>
-            </div>
+            </FeatureGate>
 
-            <ToggleSwitch
-              label="Member Loyalti"
-              description="Aktifkan menu pelanggan dan poin."
-              checked={modeMemberAktif}
-              onChange={(e) => setModeMemberAktif(e.target.checked)}
-            />
+            <FeatureGate isLocked={!limits.member_diskon} featureName="Member Loyalti" requiredTier="Standard">
+              <ToggleSwitch
+                label="Member Loyalti"
+                description="Aktifkan menu pelanggan dan poin."
+                checked={modeMemberAktif}
+                onChange={(e) => setModeMemberAktif(e.target.checked)}
+              />
+            </FeatureGate>
 
-            <ToggleSwitch
-              label="Scanner Barcode"
-              description="Aktifkan fitur pencarian produk menggunakan scanner barcode."
-              checked={modeBarcodeAktif}
-              onChange={(e) => setModeBarcodeAktif(e.target.checked)}
-            />
+            <FeatureGate isLocked={!limits.barcode} featureName="Scanner Barcode" requiredTier="Standard">
+              <ToggleSwitch
+                label="Scanner Barcode"
+                description="Aktifkan fitur pencarian produk menggunakan scanner barcode."
+                checked={modeBarcodeAktif}
+                onChange={(e) => setModeBarcodeAktif(e.target.checked)}
+              />
+            </FeatureGate>
           </div>
 
           <div className="flex items-center gap-4 pt-4 border-t border-outline-variant/10">

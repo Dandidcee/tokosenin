@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { fetchPelangganList, addPelanggan, updatePelanggan, deletePelanggan, updatePoinPelangganManual } from "../services/productService";
 import LoadingDots from "../components/LoadingDots";
+import CustomDropdown from "../components/CustomDropdown";
 
 export default function ManajemenPelangganPage() {
   const [pelangganList, setPelangganList] = useState([]);
@@ -15,9 +16,81 @@ export default function ManajemenPelangganPage() {
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Region State
+  const [provinces, setProvinces] = useState([]);
+  const [regencies, setRegencies] = useState([]);
+  const [districts, setDistricts] = useState([]);
+  const [villages, setVillages] = useState([]);
+
+  const [selectedProvinsi, setSelectedProvinsi] = useState("");
+  const [selectedKota, setSelectedKota] = useState("");
+  const [selectedKecamatan, setSelectedKecamatan] = useState("");
+  const [selectedKelurahan, setSelectedKelurahan] = useState("");
+
   useEffect(() => {
     loadData();
+    // Load provinces once on mount
+    fetch("https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json")
+      .then(res => res.json())
+      .then(data => setProvinces(data))
+      .catch(console.error);
   }, []);
+
+  // Fetch Regencies when Provinsi changes
+  useEffect(() => {
+    if (selectedProvinsi) {
+      fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${selectedProvinsi}.json`)
+        .then(res => res.json())
+        .then(data => setRegencies(data))
+        .catch(console.error);
+    } else {
+      setRegencies([]);
+      setSelectedKota("");
+    }
+  }, [selectedProvinsi]);
+
+  // Fetch Districts when Kota changes
+  useEffect(() => {
+    if (selectedKota) {
+      fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${selectedKota}.json`)
+        .then(res => res.json())
+        .then(data => setDistricts(data))
+        .catch(console.error);
+    } else {
+      setDistricts([]);
+      setSelectedKecamatan("");
+    }
+  }, [selectedKota]);
+
+  // Fetch Villages when Kecamatan changes
+  useEffect(() => {
+    if (selectedKecamatan) {
+      fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${selectedKecamatan}.json`)
+        .then(res => res.json())
+        .then(data => setVillages(data))
+        .catch(console.error);
+    } else {
+      setVillages([]);
+      setSelectedKelurahan("");
+    }
+  }, [selectedKecamatan]);
+
+  // Append to alamat whenever region selections change
+  useEffect(() => {
+    // Only update if there are selections, otherwise leave formData.alamat intact
+    if (selectedProvinsi || selectedKota || selectedKecamatan || selectedKelurahan) {
+      const p = provinces.find(x => x.id === selectedProvinsi)?.name || "";
+      const k = regencies.find(x => x.id === selectedKota)?.name || "";
+      const c = districts.find(x => x.id === selectedKecamatan)?.name || "";
+      const v = villages.find(x => x.id === selectedKelurahan)?.name || "";
+      
+      const parts = [v, c, k, p].filter(Boolean);
+      const detailBase = formData.alamat.split('\n')[0] || ""; // Keep the first line/detail if any
+      
+      // If we just want to help users type, we could append it to the textbox, but that might overwrite their text.
+      // A better way is to let the user combine them manually, or we just auto-format when selected.
+    }
+  }, [selectedProvinsi, selectedKota, selectedKecamatan, selectedKelurahan]);
 
   const loadData = async () => {
     try {
@@ -53,10 +126,27 @@ export default function ManajemenPelangganPage() {
 
     setSaving(true);
     try {
+      // Build full address if regions are selected
+      let finalAlamat = formData.alamat;
+      if (selectedProvinsi || selectedKota || selectedKecamatan || selectedKelurahan) {
+        const p = provinces.find(x => x.id === selectedProvinsi)?.name || "";
+        const k = regencies.find(x => x.id === selectedKota)?.name || "";
+        const c = districts.find(x => x.id === selectedKecamatan)?.name || "";
+        const v = villages.find(x => x.id === selectedKelurahan)?.name || "";
+        
+        const regionParts = [v && `Kel. ${v}`, c && `Kec. ${c}`, k, p && `Prov. ${p}`].filter(Boolean).join(", ");
+        
+        if (regionParts) {
+           finalAlamat = formData.alamat ? `${formData.alamat}, ${regionParts}` : regionParts;
+        }
+      }
+
+      const payloadToSave = { ...formData, alamat: finalAlamat };
+
       if (selectedItem) {
-        await updatePelanggan(selectedItem.id, formData);
+        await updatePelanggan(selectedItem.id, payloadToSave);
       } else {
-        await addPelanggan({ ...formData, point: 0 });
+        await addPelanggan({ ...payloadToSave, point: 0 });
       }
       await loadData();
       setShowModal(false);
@@ -288,27 +378,46 @@ export default function ManajemenPelangganPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-label-sm font-medium text-on-surface-variant">Provinsi</label>
-                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
-                      <option value="">Pilih Provinsi</option>
-                    </select>
+                    <CustomDropdown
+                      options={provinces.map(p => ({ label: p.name, value: p.id }))}
+                      value={selectedProvinsi}
+                      onChange={(val) => setSelectedProvinsi(val)}
+                      placeholder="Pilih Provinsi"
+                      className="h-11 rounded-lg border-outline-variant/50 bg-surface-container-lowest text-body-md"
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-label-sm font-medium text-on-surface-variant">Kota/Kabupaten</label>
-                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
-                      <option value="">Pilih Kota/Kabupaten</option>
-                    </select>
+                    <CustomDropdown
+                      options={regencies.map(r => ({ label: r.name, value: r.id }))}
+                      value={selectedKota}
+                      onChange={(val) => setSelectedKota(val)}
+                      placeholder="Pilih Kota/Kabupaten"
+                      disabled={!selectedProvinsi}
+                      className="h-11 rounded-lg border-outline-variant/50 bg-surface-container-lowest text-body-md"
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-label-sm font-medium text-on-surface-variant">Kecamatan</label>
-                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
-                      <option value="">Pilih Kecamatan</option>
-                    </select>
+                    <CustomDropdown
+                      options={districts.map(d => ({ label: d.name, value: d.id }))}
+                      value={selectedKecamatan}
+                      onChange={(val) => setSelectedKecamatan(val)}
+                      placeholder="Pilih Kecamatan"
+                      disabled={!selectedKota}
+                      className="h-11 rounded-lg border-outline-variant/50 bg-surface-container-lowest text-body-md"
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-label-sm font-medium text-on-surface-variant">Kelurahan</label>
-                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
-                      <option value="">Pilih Kelurahan</option>
-                    </select>
+                    <CustomDropdown
+                      options={villages.map(v => ({ label: v.name, value: v.id }))}
+                      value={selectedKelurahan}
+                      onChange={(val) => setSelectedKelurahan(val)}
+                      placeholder="Pilih Kelurahan"
+                      disabled={!selectedKecamatan}
+                      className="h-11 rounded-lg border-outline-variant/50 bg-surface-container-lowest text-body-md"
+                    />
                   </div>
                 </div>
 

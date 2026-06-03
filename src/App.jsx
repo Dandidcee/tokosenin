@@ -32,6 +32,30 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import PurchaseOrderPage from "./pages/Procurement/PurchaseOrderPage";
 import PenerimaanPage from "./pages/Procurement/PenerimaanPage";
 import ReturSupplierPage from "./pages/Procurement/ReturSupplierPage";
+import ManajemenVoucherPage from "./pages/ManajemenVoucherPage";
+import PromoHargaPage from "./pages/PromoHargaPage";
+import SegmentCustomerPage from "./pages/SegmentCustomerPage";
+import CampaignCrmPage from "./pages/CampaignCrmPage";
+import ReminderCrmPage from "./pages/ReminderCrmPage";
+import PublicInvoicePage from "./pages/PublicInvoicePage";
+import PublicVoucherPage from "./pages/PublicVoucherPage";
+
+// Route Guards
+const AdminRoute = ({ children }) => {
+  const { kasir } = useAuth();
+  if (kasir?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+};
+
+const DapurRoute = ({ children }) => {
+  const { kasir } = useAuth();
+  if (kasir?.role !== "admin" && kasir?.role !== "dapur") {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+};
 
 function MainApp() {
   const { kasir } = useAuth();
@@ -75,31 +99,40 @@ function MainApp() {
       <Routes>
         <Route path="/"         element={<KasirPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/procurement/po" element={<PurchaseOrderPage />} />
-        <Route path="/procurement/penerimaan" element={<PenerimaanPage />} />
-        <Route path="/procurement/retur" element={<ReturSupplierPage />} />
-        <Route path="/insights"  element={<AdvancedInsightsPage />} />
         <Route path="/riwayat"  element={<RiwayatPage />} />
         <Route path="/piutang"  element={<PiutangPage />} />
         <Route path="/retur"    element={<ReturPenjualanPage />} />
         <Route path="/stok"     element={<StokPage />} />
-        <Route path="/stok-opname" element={<StokOpnamePage />} />
-        <Route path="/mutasi-stok" element={<MutasiStokPage />} />
         <Route path="/laporan"  element={<LaporanPage />} />
-        <Route path="/laporan-keuntungan" element={<LaporanKeuntunganPage />} />
         <Route path="/notifikasi" element={<NotifikasiPage />} />
-        <Route path="/manajemen-kasir" element={<ManajemenKasirPage />} />
-        <Route path="/manajemen-bank" element={<ManajemenBankPage />} />
-        <Route path="/manajemen-cabang" element={<ManajemenCabangPage />} />
-        <Route path="/manajemen-pelanggan" element={<ManajemenPelangganPage />} />
-        <Route path="/manajemen-supplier" element={<ManajemenSupplierPage />} />
-        <Route path="/lisensi" element={<LisensiPage />} />
-        <Route path="/dapur" element={<DapurPage />} />
         <Route path="/rekap-shift" element={<RekaptShiftPage />} />
-        <Route path="/pengaturan" element={<PengaturanPage />} />
-        <Route path="/pengaturan-member" element={<PengaturanMemberPage />} />
-        <Route path="/pengaturan-struk" element={<PengaturanStrukPage />} />
-        <Route path="/manage-fitur" element={<ManageFiturPage />} />
+
+        {/* Dapur Access */}
+        <Route path="/dapur" element={<DapurRoute><DapurPage /></DapurRoute>} />
+        
+        {/* Admin Access Only */}
+        <Route path="/procurement/po" element={<AdminRoute><PurchaseOrderPage /></AdminRoute>} />
+        <Route path="/procurement/penerimaan" element={<AdminRoute><PenerimaanPage /></AdminRoute>} />
+        <Route path="/procurement/retur" element={<AdminRoute><ReturSupplierPage /></AdminRoute>} />
+        <Route path="/insights"  element={<AdminRoute><AdvancedInsightsPage /></AdminRoute>} />
+        <Route path="/stok-opname" element={<AdminRoute><StokOpnamePage /></AdminRoute>} />
+        <Route path="/mutasi-stok" element={<AdminRoute><MutasiStokPage /></AdminRoute>} />
+        <Route path="/laporan-keuntungan" element={<AdminRoute><LaporanKeuntunganPage /></AdminRoute>} />
+        <Route path="/manajemen-kasir" element={<AdminRoute><ManajemenKasirPage /></AdminRoute>} />
+        <Route path="/manajemen-bank" element={<AdminRoute><ManajemenBankPage /></AdminRoute>} />
+        <Route path="/manajemen-cabang" element={<AdminRoute><ManajemenCabangPage /></AdminRoute>} />
+        <Route path="/manajemen-pelanggan" element={<ManajemenPelangganPage />} />
+        <Route path="/manajemen-supplier" element={<AdminRoute><ManajemenSupplierPage /></AdminRoute>} />
+        <Route path="/manajemen-voucher" element={<AdminRoute><ManajemenVoucherPage /></AdminRoute>} />
+        <Route path="/promo-harga" element={<AdminRoute><PromoHargaPage /></AdminRoute>} />
+        <Route path="/segment-customer" element={<AdminRoute><SegmentCustomerPage /></AdminRoute>} />
+        <Route path="/campaign-crm" element={<AdminRoute><CampaignCrmPage /></AdminRoute>} />
+        <Route path="/reminder-crm" element={<AdminRoute><ReminderCrmPage /></AdminRoute>} />
+        <Route path="/lisensi" element={<AdminRoute><LisensiPage /></AdminRoute>} />
+        <Route path="/pengaturan" element={<AdminRoute><PengaturanPage /></AdminRoute>} />
+        <Route path="/pengaturan-member" element={<AdminRoute><PengaturanMemberPage /></AdminRoute>} />
+        <Route path="/pengaturan-struk" element={<AdminRoute><PengaturanStrukPage /></AdminRoute>} />
+        <Route path="/manage-fitur" element={<AdminRoute><ManageFiturPage /></AdminRoute>} />
         
         {/* Redirect sembarang URL (atau /login jika sudah login) kembali ke Dashboard */}
         <Route path="*" element={<Navigate to="/" />} />
@@ -112,7 +145,14 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <MainApp />
+        <Routes>
+          {/* Public Route */}
+          <Route path="/invoice/:order_number" element={<PublicInvoicePage />} />
+          <Route path="/voucher/:kode_voucher" element={<PublicVoucherPage />} />
+          
+          {/* Protected Routes inside MainApp */}
+          <Route path="*" element={<MainApp />} />
+        </Routes>
       </BrowserRouter>
     </AuthProvider>
   );

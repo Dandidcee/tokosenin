@@ -90,25 +90,25 @@ export default function KasirFormModal({
               />
             </div>
 
-            {/* Password - Only for new kasir */}
-            {!editingId && (
-              <div className="space-y-xs">
-                <label className="text-label-md text-on-surface-variant block font-semibold">Password *</label>
-                <input 
-                  type="password" 
-                  required 
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Minimal 6 karakter" 
-                  minLength={6}
-                  className={inputCls}
-                  autoComplete="new-password"
-                />
-                <p className="text-label-sm text-on-surface-variant">
-                  Password minimal 6 karakter
-                </p>
-              </div>
-            )}
+            {/* Password */}
+            <div className="space-y-xs">
+              <label className="text-label-md text-on-surface-variant block font-semibold">
+                Password {!editingId ? "*" : "(Opsional)"}
+              </label>
+              <input 
+                type="password" 
+                required={!editingId}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder={editingId ? "Kosongkan jika tidak ingin mengubah password" : "Minimal 6 karakter"} 
+                minLength={6}
+                className={inputCls}
+                autoComplete="new-password"
+              />
+              <p className="text-label-sm text-on-surface-variant">
+                {editingId ? "Isi hanya jika ingin mengubah password kasir" : "Password minimal 6 karakter"}
+              </p>
+            </div>
 
             {/* Pilih Cabang */}
             {isAdmin && (

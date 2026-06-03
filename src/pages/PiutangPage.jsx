@@ -82,10 +82,11 @@ export default function PiutangPage() {
     }
   };
 
-  const openWhatsApp = (phone, name, remaining, dueDate) => {
+  const openWhatsApp = (phone, name, remaining, dueDate, orderNumber) => {
     const formatRp = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(remaining);
     const dateFormatted = new Date(dueDate).toLocaleDateString('id-ID');
-    const message = `Halo ${name}, kami dari toko ingin mengingatkan bahwa ada tagihan piutang (kasbon) yang belum lunas sebesar ${formatRp}. Jatuh tempo pada tanggal ${dateFormatted}. Mohon segera diselesaikan ya. Terima kasih!`;
+    const invoiceLink = `${window.location.origin}/invoice/${orderNumber}`;
+    const message = `Halo ${name},\n\nKami dari toko ingin mengingatkan bahwa ada tagihan piutang (kasbon) yang belum lunas sebesar ${formatRp}. Jatuh tempo pada tanggal ${dateFormatted}.\n\nAnda dapat melihat rincian tagihan dan melakukan pembayaran secara online melalui link berikut:\n${invoiceLink}\n\nTerima kasih!`;
     const url = `https://wa.me/${phone.replace(/^0/, '62')}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
   };
@@ -209,7 +210,7 @@ export default function PiutangPage() {
                               <span className="material-symbols-outlined text-[18px]">payments</span>
                             </button>
                             {p.no_hp_pelanggan && (
-                              <button onClick={() => openWhatsApp(p.no_hp_pelanggan, p.nama_pelanggan, remaining, p.due_date)} className="w-10 h-10 flex items-center justify-center text-green-700 bg-green-100 hover:bg-green-600 hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm" title="Tagih via WA">
+                              <button onClick={() => openWhatsApp(p.no_hp_pelanggan, p.nama_pelanggan, remaining, p.due_date, p.order_number)} className="w-10 h-10 flex items-center justify-center text-green-700 bg-green-100 hover:bg-green-600 hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm" title="Tagih via WA">
                                 <span className="material-symbols-outlined text-[18px]">chat</span>
                               </button>
                             )}

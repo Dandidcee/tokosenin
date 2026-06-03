@@ -107,6 +107,17 @@ export default function RiwayatPage() {
     }, 150);
   };
 
+  const openWhatsApp = (t) => {
+    if (!t.pelanggan?.no_hp) {
+       setAlertModal({ isOpen: true, title: "Info", message: "Transaksi ini tidak memiliki nomor HP pelanggan yang tersimpan.", type: "error" });
+       return;
+    }
+    const invoiceLink = `${window.location.origin}/invoice/${t.order_number}`;
+    const message = `Halo ${t.pelanggan.nama},\n\nTerima kasih telah berbelanja di *${namaTokoGlobal}*.\n\nBerikut adalah link nota digital / tagihan Anda:\n${invoiceLink}\n\nSemoga harimu menyenangkan!`;
+    const url = `https://wa.me/${t.pelanggan.no_hp.replace(/^0/, '62')}?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank');
+  };
+
   useEffect(() => {
     async function load() {
       setLoading(true);
@@ -661,7 +672,16 @@ export default function RiwayatPage() {
                           <span className="text-outline">{t.created_at ? new Date(t.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</span>
                         </div>
                       </td>
-                      <td className="px-gutter py-md text-center">
+                      <td className="px-gutter py-md text-center flex items-center justify-center gap-1">
+                        {t.pelanggan?.no_hp && (
+                          <button
+                            onClick={() => openWhatsApp(t)}
+                            className="w-10 h-10 flex items-center justify-center text-green-600 bg-green-100 hover:bg-green-600 hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
+                            title="Kirim Nota via WA"
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>chat</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => handlePrintReceipt(t)}
                           className="w-10 h-10 flex items-center justify-center text-primary bg-primary/10 hover:bg-primary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"

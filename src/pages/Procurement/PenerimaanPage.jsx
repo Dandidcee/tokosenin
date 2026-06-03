@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import api from "../../lib/axios";
 import { rupiah as formatRp } from "../../config";
 import CustomDropdown from "../../components/CustomDropdown";
+import AlertModal from "../../components/AlertModal";
+import ConfirmModal from "../../components/ConfirmModal";
 
 export default function PenerimaanPage() {
   const [activeTab, setActiveTab] = useState("list"); // 'list', 'create'
@@ -23,6 +25,12 @@ export default function PenerimaanPage() {
   });
   
   const [receivedItems, setReceivedItems] = useState([]);
+  
+  const [alertData, setAlertData] = useState({ isOpen: false, type: "error", title: "", message: "" });
+  const showAlert = (message, type = "error", title = "Perhatian") => setAlertData({ isOpen: true, type, title, message });
+
+  const [confirmData, setConfirmData] = useState({ isOpen: false, message: "", onConfirm: null });
+  const showConfirm = (message, onConfirm) => setConfirmData({ isOpen: true, message, onConfirm });
 
   useEffect(() => {
     fetchData();
@@ -38,7 +46,7 @@ export default function PenerimaanPage() {
         api.get("/cabang")
       ]);
       setPenerimaan(pbRes.data);
-      setPos(poRes.data.filter(po => po.status === 'approved' || po.status === 'completed'));
+      setPos(poRes.data.filter(po => po.status === 'approved'));
       setSuppliers(supRes.data);
       setCabang(cabRes.data);
     } catch (err) {
@@ -77,29 +85,30 @@ export default function PenerimaanPage() {
 
   const handleSubmitPenerimaan = async (e) => {
     e.preventDefault();
-    if (receivedItems.length === 0) return alert("Belum ada barang yang diterima!");
-    if (!formData.supplier_id) return alert("Pilih supplier!");
+    if (receivedItems.length === 0) return showAlert("Belum ada barang yang diterima!");
+    if (!formData.supplier_id) return showAlert("Pilih supplier!");
 
     // Konfirmasi
-    if (!window.confirm("Pastikan Qty dan Kondisi sudah benar. Menerima barang akan OTOMATIS MENAMBAH STOK. Lanjutkan?")) return;
-
-    try {
-      await api.post("/procurement/penerimaan", {
-        ...formData,
-        items: receivedItems
-      });
-      alert("Penerimaan barang berhasil dicatat! Stok otomatis bertambah untuk barang kondisi bagus.");
-      setActiveTab("list");
-      setReceivedItems([]);
-      setFormData({ po_id: "", supplier_id: "", cabang_id: "", received_date: new Date().toISOString().split('T')[0], notes: "" });
-      fetchData();
-    } catch (err) {
-      alert("Gagal mencatat penerimaan");
-    }
+    showConfirm("Pastikan Qty dan Kondisi sudah benar. Menerima barang akan OTOMATIS MENAMBAH STOK. Lanjutkan?", async () => {
+      try {
+        await api.post("/procurement/penerimaan", {
+          ...formData,
+          items: receivedItems
+        });
+        showAlert("Penerimaan barang berhasil dicatat! Stok otomatis bertambah untuk barang kondisi bagus.", "success", "Berhasil");
+        setActiveTab("list");
+        setReceivedItems([]);
+        setFormData({ po_id: "", supplier_id: "", cabang_id: "", received_date: new Date().toISOString().split('T')[0], notes: "" });
+        fetchData();
+      } catch (err) {
+        showAlert("Gagal mencatat penerimaan");
+      }
+    });
   };
 
   return (
-    <div className="pt-20 px-4 md:px-8 pb-20 max-w-7xl mx-auto space-y-6 lg:ml-[var(--sidebar-width)] transition-all duration-300">
+    <>
+      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-8 space-y-6 min-h-[100dvh] animate-in fade-in slide-in-from-bottom-4 duration-500">
       
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -110,13 +119,13 @@ export default function PenerimaanPage() {
         <div className="flex bg-surface-container rounded-xl p-1">
           <button 
             onClick={() => setActiveTab("list")}
-            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'list' ? 'bg-surface shadow-sm text-primary' : 'text-on-surface-variant'}`}
+            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'list' ? 'bg-primary shadow-sm text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
           >
             Riwayat Terima
           </button>
           <button 
             onClick={() => setActiveTab("create")}
-            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'create' ? 'bg-surface shadow-sm text-primary' : 'text-on-surface-variant'}`}
+            className={`px-6 py-2 rounded-lg font-bold text-sm transition-colors ${activeTab === 'create' ? 'bg-primary shadow-sm text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
           >
             + Catat Penerimaan
           </button>
@@ -223,7 +232,7 @@ export default function PenerimaanPage() {
                 <label className="text-xs font-bold text-on-surface-variant mb-1 block">Referensi PO (Opsional)</label>
                 <CustomDropdown
                   options={[
-                    { value: "", label: "-- Tanpa PO (Terima Langsung) --" },
+                    { value: "", label: "Tanpa PO (Terima Langsung)" },
                     ...pos.map(p => ({ value: p.id, label: `${p.po_number} (Tgl: ${p.expected_date ? new Date(p.expected_date).toLocaleDateString('id') : '-'})` }))
                   ]}
                   value={formData.po_id}
@@ -273,6 +282,23 @@ export default function PenerimaanPage() {
           </div>
         </div>
       )}
-    </div>
+      
+      </main>
+
+      {/* Custom Modals */}
+      <AlertModal 
+        isOpen={alertData.isOpen} 
+        onClose={() => setAlertData({ ...alertData, isOpen: false })} 
+        title={alertData.title} 
+        message={alertData.message} 
+        type={alertData.type} 
+      />
+      <ConfirmModal 
+        isOpen={confirmData.isOpen} 
+        onClose={() => setConfirmData({ ...confirmData, isOpen: false })} 
+        onConfirm={confirmData.onConfirm} 
+        message={confirmData.message} 
+      />
+    </>
   );
 }
