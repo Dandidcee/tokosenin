@@ -122,7 +122,7 @@ export default function NotifikasiPage() {
   }, []);
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-margin-page min-h-[100dvh]">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-margin-page min-h-[100dvh] animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header Banner */}
       <section className="mb-lg relative overflow-hidden rounded-xl shadow-md group">
         <div className="absolute inset-0 bg-gradient-to-r from-primary to-secondary transition-transform duration-700 group-hover:scale-105"></div>

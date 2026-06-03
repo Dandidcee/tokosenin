@@ -47,7 +47,7 @@ export default function DapurPage() {
   if (loading && orders.length === 0) return <div className="p-8 text-center">Memuat pesanan dapur...</div>;
 
   return (
-    <div className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-8 h-screen flex flex-col">
+    <div className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-8 h-screen flex flex-col">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-headline-md font-bold text-on-surface flex items-center gap-2">
           <span className="material-symbols-outlined text-primary text-[32px]">soup_kitchen</span>

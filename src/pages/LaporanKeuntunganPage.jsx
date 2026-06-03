@@ -185,7 +185,7 @@ export default function LaporanKeuntunganPage() {
         const qty = item.qty || 1;
         // Gunakan harga dari item transaksi (harga jual saat transaksi)
         const hargaJual = item.harga || item.subtotal / qty || 0;
-        // Ambil harga modal dari master produk (hanya untuk admin)
+        // Ambil harga modal dari master produk
         const hargaModal = produkMap[namaProduk]?.modal || 0;
         
         const subtotalJual = Math.round(hargaJual * qty);
@@ -361,7 +361,7 @@ export default function LaporanKeuntunganPage() {
 
   if (!isAdmin) {
     return (
-      <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh] flex items-center justify-center">
+      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-gutter md:px-margin-page min-h-[100dvh] flex items-center justify-center animate-in fade-in slide-in-from-bottom-4 duration-500">
         <div className="text-center">
           <span className="material-symbols-outlined text-6xl text-error mb-4 block">lock</span>
           <h2 className="text-headline-lg text-on-surface mb-2">Akses Ditolak</h2>
@@ -372,7 +372,7 @@ export default function LaporanKeuntunganPage() {
   }
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh]">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-gutter md:px-margin-page min-h-[100dvh] animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header + Filter */}
       <section className="mb-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden mb-md">

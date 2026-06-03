@@ -145,7 +145,7 @@ export default function ManajemenBankPage() {
 
   if (!isAdmin) {
     return (
-      <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh] flex items-center justify-center">
+      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-gutter md:px-margin-page min-h-[100dvh] flex items-center justify-center animate-in fade-in slide-in-from-bottom-4 duration-500">
         <div className="text-center">
           <span className="material-symbols-outlined text-6xl text-error mb-4 block">lock</span>
           <h2 className="text-headline-lg text-on-surface mb-2">Akses Ditolak</h2>
@@ -156,7 +156,7 @@ export default function ManajemenBankPage() {
   }
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh]">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-gutter md:px-margin-page min-h-[100dvh] animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header */}
       <section className="mb-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">
@@ -291,7 +291,7 @@ export default function ManajemenBankPage() {
                     onChange={(e) => setForm({ ...form, aktif: e.target.checked })}
                     className="w-5 h-5 rounded border-[#bfc9c1] text-primary focus:ring-2 focus:ring-primary cursor-pointer"
                   />
-                  <span className="text-label-md text-on-surface">Bank Aktif (tampil di dropdown kasir)</span>
+                  <span className="text-label-md text-on-surface">Bank Aktif</span>
                 </label>
               </div>
             </div>

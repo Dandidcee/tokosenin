@@ -9,6 +9,9 @@ const MOTIVASI = [
   { icon: "local_activity",     text: "Setiap transaksi yang benar membangun kepercayaan toko." },
 ];
 import { rupiah } from "../config";
+import jsPDF from "jspdf";
+import "jspdf-autotable";
+import CustomDropdown from "./CustomDropdown";
 import api from "../lib/axios";
 import { saveTransaction, fetchPengaturan, fetchPelangganList } from "../services/productService";
 import useProducts from "../hooks/useProducts";
@@ -53,9 +56,77 @@ export default function KasirPage() {
   const [cabangList, setCabangList] = useState([]);
   const [kasirList, setKasirList] = useState([]);
   const [adminCabangOpen, setAdminCabangOpen] = useState(false);
-  const [adminKasirOpen, setAdminKasirOpen] = useState(false);
+  const [adminKasirOpen, setAdminKasirOpen] = useState(false); // Dropdown admin ref
   const cabangDropdownRef = useRef(null);
   const kasirDropdownRef = useRef(null);
+
+  // Shift state
+  const [shiftAktif, setShiftAktif] = useState(false);
+  const [modalAwal, setModalAwal] = useState("");
+  const [catatanAwal, setCatatanAwal] = useState("");
+  const [isOpeningShift, setIsOpeningShift] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Sync state dari storage event & check saat init
+  useEffect(() => {
+    const checkShift = () => {
+      if (kasir?.id) {
+        const isMulai = localStorage.getItem(`shift_mulai_${kasir.id}`);
+        setShiftAktif(!!isMulai);
+      }
+    };
+    checkShift();
+    window.addEventListener("storage", checkShift);
+    return () => window.removeEventListener("storage", checkShift);
+  }, [kasir]);
+
+  const handleBukaShift = async (e) => {
+    e.preventDefault();
+    if (isOpeningShift) return;
+    
+    // Validasi modal awal (harus diisi)
+    const modalAwalNum = parseInt((modalAwal || "").replace(/\./g, ""));
+    if (isNaN(modalAwalNum)) {
+      showToast("error", "Modal Awal harus diisi angka yang valid!");
+      return;
+    }
+
+    setIsOpeningShift(true);
+    try {
+      const payload = {
+        kasir_id: kasir.id,
+        kasir_nama: kasir.nama_lengkap,
+        cabang_id: kasir.cabang_id || null,
+        modal_awal: modalAwalNum,
+        catatan_awal: catatanAwal
+      };
+      
+      const { data } = await api.post("/shift", payload);
+      
+      if (data && data.shift_id) {
+        localStorage.setItem(`shift_id_${kasir.id}`, data.shift_id);
+        localStorage.setItem(`shift_mulai_${kasir.id}`, new Date().toISOString());
+        
+        // Trigger event biar navigasi tahu
+        window.dispatchEvent(new Event("storage"));
+        showToast("success", "Shift berhasil dibuka. Selamat bekerja!");
+        
+        // Reset form
+        setModalAwal("");
+        setCatatanAwal("");
+      }
+    } catch (err) {
+      console.error("Gagal buka shift:", err);
+      showToast("error", "Gagal membuka shift: " + err.message);
+    } finally {
+      setIsOpeningShift(false);
+    }
+  };
   
   // productType moved below pengaturan
 
@@ -73,6 +144,7 @@ export default function KasirPage() {
   const [metode, setMetode]           = useState("tunai");
   const [jumlahUang, setJumlahUang]   = useState("");
   const [namaBank, setNamaBank]       = useState("");
+  const [dueDate, setDueDate]         = useState("");
   const [bankList, setBankList]       = useState([]);
   
   // UI state
@@ -361,11 +433,15 @@ export default function KasirPage() {
       today.setHours(0, 0, 0, 0);
       const todayIso = today.toISOString();
       
+      // Get 3 digit tenant code from tenant_id (e.g. T-1024 -> 102)
+      const tenantStr = kasir?.tenant_id || "";
+      const tenantCode = tenantStr.replace(/\D/g, '').substring(0, 3).padEnd(3, '0');
+      
       // Get max sequence number for today
       const { data } = await api.get("/transactions/latest-order");
 
       if (data && data.order_number) {
-        // Extract sequence from last order number (e.g., TS-20260518-001 → 001)
+        // Extract sequence from last order number (e.g., TS-102-20260518-001 → 001)
         const lastOrderNumber = data.order_number;
         const match = lastOrderNumber.match(/-(\d{3})$/);
         
@@ -373,20 +449,21 @@ export default function KasirPage() {
           const lastSequence = parseInt(match[1], 10);
           const yyyymmdd = new Date().toISOString().slice(0, 10).replace(/-/g, "");
           const sequence = String(lastSequence + 1).padStart(3, "0");
-          return `TS-${yyyymmdd}-${sequence}`;
+          return `TS-${tenantCode}-${yyyymmdd}-${sequence}`;
         } else {
           // Fallback if format doesn't match
           const yyyymmdd = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-          return `TS-${yyyymmdd}-001`;
+          return `TS-${tenantCode}-${yyyymmdd}-001`;
         }
       } else {
         // First transaction of the day
         const yyyymmdd = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-        return `TS-${yyyymmdd}-001`;
+        return `TS-${tenantCode}-${yyyymmdd}-001`;
       }
     } catch (err) {
       console.error("Generate order number error:", err);
-      return `TS-${Date.now().toString().slice(-6)}`;
+      const tenantCode = (kasir?.tenant_id || "").replace(/\D/g, '').substring(0, 3).padEnd(3, '0');
+      return `TS-${tenantCode}-${Date.now().toString().slice(-6)}`;
     }
   };
 
@@ -441,9 +518,40 @@ export default function KasirPage() {
   const finalQty = needsConversion && inputValue && inputUnit
     ? convertToBaseUnit(inputValue, inputUnit, product.satuan)
     : qty;
+    
+  // Helper recalculate harga grosir
+  const cartWithGrosir = cart.map(c => {
+    const p = products.find(prod => prod.id === c.id);
+    if (!p) return c;
+
+    // Hitung total quantity produk ini di seluruh cart
+    const totalQty = cart.filter(item => item.id === c.id).reduce((sum, item) => sum + item.qty, 0);
+
+    let applicablePrice = p.harga || 0;
+    let isGrosir = false;
+
+    if (p.aturan_harga && Array.isArray(p.aturan_harga) && p.aturan_harga.length > 0) {
+      const rules = [...p.aturan_harga].sort((a, b) => b.min_qty - a.min_qty);
+      for (const rule of rules) {
+        if (totalQty >= rule.min_qty) {
+          applicablePrice = Number(rule.harga);
+          isGrosir = true;
+          break;
+        }
+      }
+    }
+
+    return {
+      ...c,
+      harga: applicablePrice,
+      isGrosir: isGrosir,
+      subtotal: applicablePrice * c.qty,
+      harga_asli: p.harga
+    };
+  });
   
   // Pembulatan untuk menghindari floating point error
-  const totalCart = Math.round(cart.reduce((sum, item) => sum + item.subtotal, 0));
+  const totalCart = Math.round(cartWithGrosir.reduce((sum, item) => sum + item.subtotal, 0));
 
   // Diskon Global
   const diskonGlobalRp = pengaturan.diskon_global_aktif
@@ -595,6 +703,7 @@ export default function KasirPage() {
     setMetode("tunai");
     setJumlahUang("");
     setNamaBank("");
+    setDueDate("");
     setSelectedPelanggan(null);
     setGunakanPoin(false);
     setTipePesanan("dine-in");
@@ -669,7 +778,7 @@ export default function KasirPage() {
     if (metode === "midtrans") {
       setLastTx({
         orderNumber: newOrderNumber,
-        items: cart,
+        items: cartWithGrosir,
         totalCart,
         diskonGlobalRp,
         diskonGlobalNama: pengaturan.diskon_global_nama,
@@ -694,9 +803,10 @@ export default function KasirPage() {
           nama_cabang       : selectedCabang?.nama || null,
           pelanggan_id      : selectedPelanggan?.id || null,
           poin_didapat      : poinDidapat,
-          poin_dipakai      : poin_dipakai,
+          poin_dipakai      : poinDipakai,
           diskon_global_rp  : diskonGlobalRp,
           diskon_poin_rp    : diskonPoinRp,
+          due_date          : metode === "Tempo" ? dueDate : null,
           items             : cart,
         }
       });
@@ -715,7 +825,7 @@ export default function KasirPage() {
       if (!namaBank) { showToast("error", "Pilih bank tujuan transfer."); return; }
     }
 
-    // Hanya tampilkan preview untuk tunai, BELUM simpan ke Supabase
+    // Hanya tampilkan preview untuk tunai, BELUM simpan ke database
     setLastTx({
       orderNumber: newOrderNumber,
       items: cart,
@@ -754,6 +864,7 @@ export default function KasirPage() {
         poin_dipakai      : poinDipakai,
         diskon_global_rp  : diskonGlobalRp,
         diskon_poin_rp    : diskonPoinRp,
+        due_date          : metode === "Tempo" ? dueDate : null,
         no_meja           : tipePesanan === 'takeaway' ? 'Takeaway' : noMeja,
         order_status      : 'selesai',
         items             : cart,
@@ -805,7 +916,7 @@ export default function KasirPage() {
     }
   };
 
-  // ── Konfirmasi: Simpan ke Supabase setelah user setuju ──
+  // ── Konfirmasi: Simpan ke database setelah user setuju ──
   const handleConfirm = async () => {
     if (!lastTx?._payload) return;
     setSubmitting(true);
@@ -940,17 +1051,152 @@ export default function KasirPage() {
   };
 
   // ── Render ───────────────────────────────────────────
+  
+  if (!isAdmin && !shiftAktif) {
+    return (
+      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-2 sm:px-4 md:px-margin-page min-h-[100dvh] flex items-center justify-center bg-surface-container-lowest relative overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+        
+        {/* Decorative background elements */}
+        <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-primary/20 rounded-full blur-[100px] pointer-events-none"></div>
+        <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-secondary/20 rounded-full blur-[100px] pointer-events-none"></div>
+
+        <div className="relative z-10 w-full max-w-md rounded-3xl border border-outline-variant/50 bg-surface/80 backdrop-blur-xl p-8 shadow-2xl animate-in fade-in slide-in-from-bottom-8 duration-500">
+          
+          <div className="text-center mb-8">
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-tr from-primary to-primary-container text-on-primary shadow-lg shadow-primary/30">
+              <span className="material-symbols-outlined text-[40px]">lock_person</span>
+            </div>
+            <h1 className="text-headline-md font-extrabold text-on-surface tracking-tight">
+              Shift Terkunci
+            </h1>
+            <p className="mt-2 text-body-lg text-on-surface-variant">
+              Halo <span className="font-bold text-primary">{kasir?.nama_lengkap}</span>, silakan buka shift Anda untuk memulai transaksi hari ini.
+            </p>
+          </div>
+
+          <form onSubmit={handleBukaShift} className="space-y-5">
+            <div className="space-y-1.5">
+              <label className="block text-label-lg font-bold text-on-surface">
+                Modal Awal
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant font-bold text-title-md">Rp</span>
+                <input
+                  type="text"
+                  value={modalAwal}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\./g, "");
+                    if (/^\d*$/.test(val)) {
+                      setModalAwal(val ? parseInt(val).toLocaleString("id-ID") : "");
+                    }
+                  }}
+                  className="h-14 w-full rounded-2xl border-2 border-outline-variant/50 bg-surface-container-lowest px-4 pl-12 text-title-md text-on-surface outline-none transition-all focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  placeholder="0"
+                  required
+                />
+              </div>
+            </div>
+            
+            <div className="space-y-1.5">
+              <label className="block text-label-lg font-bold text-on-surface">
+                Catatan Shift <span className="font-normal text-on-surface-variant">(Opsional)</span>
+              </label>
+              <input
+                type="text"
+                value={catatanAwal}
+                onChange={(e) => setCatatanAwal(e.target.value)}
+                className="h-14 w-full rounded-2xl border-2 border-outline-variant/50 bg-surface-container-lowest px-4 text-body-lg text-on-surface outline-none transition-all focus:border-primary focus:ring-4 focus:ring-primary/10"
+                placeholder="Cth: Shift Pagi, Laci Aman"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isOpeningShift}
+              className="mt-8 relative overflow-hidden group w-full h-14 flex items-center justify-center gap-2 rounded-2xl bg-primary text-title-sm font-bold text-on-primary transition-all hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/30 disabled:opacity-70 active:scale-95"
+            >
+              <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-in-out"></div>
+              {isOpeningShift ? (
+                <span className="material-symbols-outlined animate-spin relative z-10">refresh</span>
+              ) : (
+                <span className="material-symbols-outlined relative z-10">key</span>
+              )}
+              <span className="relative z-10">{isOpeningShift ? "Membuka Shift..." : "Buka Shift Sekarang"}</span>
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-2 sm:px-4 md:px-margin-page min-h-[100dvh] print:p-0 print:m-0 print:min-h-0">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-2 sm:px-4 md:px-margin-page min-h-[100dvh] print:p-0 print:m-0 print:min-h-0 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* Welcome Banner */}
+      <section className="mb-sm md:mb-lg w-full print:hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex-1">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4">
+            <h2 className="text-headline-md md:text-headline-lg text-on-surface mb-xs lg:mb-0 flex items-center">
+              {kasir?.nama_lengkap || "Kasir"} 
+              <span className="text-body-lg md:text-headline-md text-on-surface-variant mx-2">
+                ({kasir?.role === "admin" ? "Admin" : "Kasir"})
+              </span>
+              {!isAdmin && shiftAktif && (
+                <div className="hidden lg:flex items-center">
+                  <span className="text-outline-variant mx-2">|</span>
+                  <span className="text-title-lg font-bold text-on-surface tracking-tight" style={{ color: '#092742' }}>
+                    {currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}
+                  </span>
+                  <span className="text-label-lg text-[#7f8c8d] ml-2 font-medium">
+                    {currentTime.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+                  </span>
+                  <span className="text-label-md text-primary ml-3 font-semibold bg-primary/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[14px]">timer</span>
+                    {(() => {
+                      const shiftMulaiStr = localStorage.getItem(`shift_mulai_${kasir.id}`);
+                      if (!shiftMulaiStr) return "00:00:00";
+                      const shiftMulaiDate = new Date(shiftMulaiStr);
+                      const diff = Math.max(0, Math.floor((currentTime - shiftMulaiDate) / 1000));
+                      const h = Math.floor(diff / 3600);
+                      const m = Math.floor((diff % 3600) / 60);
+                      const s = diff % 60;
+                      return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                    })()}
+                  </span>
+                </div>
+              )}
+            </h2>
+            
+            {/* Clock Mobile View */}
+            {!isAdmin && shiftAktif && (
+              <div className="lg:hidden flex flex-wrap items-center gap-y-2 mb-2">
+                <span className="text-title-lg font-bold text-on-surface tracking-tight" style={{ color: '#092742' }}>
+                  {currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}
+                </span>
+                <span className="text-label-lg text-[#7f8c8d] mx-2 font-medium">
+                  {currentTime.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+                </span>
+                <span className="text-label-md text-primary font-semibold bg-primary/10 px-2 py-0.5 rounded flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[12px]">timer</span>
+                  {(() => {
+                    const shiftMulaiStr = localStorage.getItem(`shift_mulai_${kasir.id}`);
+                    if (!shiftMulaiStr) return "00:00:00";
+                    const shiftMulaiDate = new Date(shiftMulaiStr);
+                    const diff = Math.max(0, Math.floor((currentTime - shiftMulaiDate) / 1000));
+                    const h = Math.floor(diff / 3600);
+                    const m = Math.floor((diff % 3600) / 60);
+                    const s = diff % 60;
+                    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                  })()}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Jika admin, munculkan dropdown pilih cabang & kasir */}
       <section className="mb-sm md:mb-lg w-full print:hidden">
-        <h2 className="text-headline-md md:text-headline-lg text-on-surface mb-xs">
-          {kasir?.nama_lengkap || "Kasir"} 
-          <span className="text-body-lg md:text-headline-md text-on-surface-variant ml-2">
-            ({kasir?.role === "admin" ? "Admin" : "Kasir"})
-          </span>
-        </h2>
         {isAdmin ? (
           <div className="space-y-sm">
             <div className="relative overflow-hidden rounded-xl shadow-md group mb-sm md:mb-md">
@@ -1399,7 +1645,7 @@ export default function KasirPage() {
                       {inputValue && !inputUnit && (
                         <p className="text-label-sm text-tertiary flex items-center gap-xs">
                           <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>info</span>
-                          Pilih satuan (KG/GRAM atau LITER/ML)
+                          Pilih satuan
                         </p>
                       )}
                     </div>
@@ -1491,7 +1737,7 @@ export default function KasirPage() {
                   <p className="text-label-sm text-outline/70">Pilih produk dan tekan "Tambahkan ke Keranjang"</p>
                 </div>
               ) : (
-                cart.map((item, idx) => {
+                cartWithGrosir.map((item, idx) => {
                   // Format qty untuk display
                   const isWeightOrVolume = ["kg", "gram", "liter", "ml"].includes(item.satuan);
                   const displayQty = isWeightOrVolume && item.qty % 1 !== 0 
@@ -1499,11 +1745,26 @@ export default function KasirPage() {
                     : item.qty;
                   
                   return (
-                  <div key={idx} className="flex justify-between items-center p-md bg-surface-container-lowest rounded-xl border border-outline-variant/20 shadow-sm hover:shadow-md hover:border-primary/30 hover:bg-primary/5 transition-all duration-300 group">
+                  <div key={idx} className={`flex justify-between items-center p-md bg-surface-container-lowest rounded-xl border ${item.isGrosir ? 'border-secondary/50 bg-secondary/5' : 'border-outline-variant/20'} shadow-sm hover:shadow-md transition-all duration-300 group`}>
                     <div className="flex-1 min-w-0">
-                      <p className="text-body-md font-bold text-on-surface truncate">{item.nama}</p>
-                      <p className="text-label-md text-on-surface-variant mt-0.5">
-                        {rupiah(item.harga)} <span className="opacity-50">×</span> {displayQty} {item.satuan}
+                      <div className="flex items-center gap-xs">
+                        <p className="text-body-md font-bold text-on-surface truncate">{item.nama}</p>
+                        {item.isGrosir && (
+                          <span className="bg-secondary text-on-secondary text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">
+                            Grosir
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-label-md text-on-surface-variant mt-0.5 flex items-center gap-1">
+                        {item.isGrosir ? (
+                          <>
+                            <span className="line-through text-outline text-[11px]">{rupiah(item.harga_asli)}</span>
+                            <span className="font-bold text-secondary">{rupiah(item.harga)}</span>
+                          </>
+                        ) : (
+                          rupiah(item.harga)
+                        )}
+                        <span className="opacity-50 ml-1">×</span> {displayQty} {item.satuan}
                       </p>
                       {item.catatan && <p className="text-label-sm text-primary italic mt-0.5 truncate">📝 {item.catatan}</p>}
                     </div>
@@ -1540,6 +1801,7 @@ export default function KasirPage() {
                     ...(pengaturan?.pembayaran_midtrans_aktif ? [{ id: "midtrans", label: "Midtrans", icon: "credit_card", desc: "QRIS & E-Wallet" }] : []),
                     ...(pengaturan?.pembayaran_qris_aktif ? [{ id: "qris_manual", label: "QRIS Manual", icon: "qr_code_2", desc: "Scan Manual" }] : []),
                     ...(pengaturan?.pembayaran_transfer_aktif ? [{ id: "transfer", label: "Transfer", icon: "account_balance", desc: "Manual Bank" }] : []),
+                    ...(selectedPelanggan ? [{ id: "Tempo", label: "Tempo", icon: "event_upcoming", desc: "Piutang/Kasbon" }] : []),
                   ].map(({ id, label, icon, desc }) => (
                     <button
                       key={id} type="button" onClick={() => pickMetode(id)}
@@ -1608,10 +1870,37 @@ export default function KasirPage() {
                                 : "border border-outline-variant/30 bg-surface-container-low text-on-surface hover:bg-primary hover:text-white hover:border-primary"
                             }`}
                           >
-                            {rupiah(amt).replace("Rp ", "")}
+                            {formatRupiah(amt)}
                           </button>
                         );
                       })}
+                    </div>
+                  </div>
+                )}
+                {metode === "Tempo" && (
+                  <div className="space-y-sm animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="space-y-xs relative">
+                      <label className="text-label-md text-on-surface-variant block">Jatuh Tempo *</label>
+                      <input 
+                        type="date" 
+                        required
+                        value={dueDate} 
+                        onChange={(e) => setDueDate(e.target.value)} 
+                        className={inputCls} 
+                      />
+                    </div>
+                    <div className="space-y-xs relative mt-3">
+                      <label className="text-label-md text-on-surface-variant block">DP / Uang Muka (Opsional)</label>
+                      <div className="relative">
+                        <span className="absolute left-md top-1/2 -translate-y-1/2 text-body-md text-on-surface font-medium">Rp</span>
+                        <input 
+                          type="text" 
+                          value={formatRupiah(jumlahUang)} 
+                          onChange={handleUangChange} 
+                          className={`${inputCls} pl-12 font-medium`} 
+                          placeholder="0" 
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1658,12 +1947,17 @@ export default function KasirPage() {
                     <div className="flex items-center gap-2 flex-1 min-w-0">
                       <span className="material-symbols-outlined text-on-surface-variant text-[18px]">person</span>
                       <span className={`text-body-sm truncate ${selectedPelanggan ? 'text-on-surface font-medium' : 'text-on-surface-variant'}`}>
-                        {selectedPelanggan ? `${selectedPelanggan.nama} (${Number(selectedPelanggan.point).toLocaleString('id-ID')} poin)` : 'Pilih Pelanggan (Opsional)'}
+                        {selectedPelanggan ? `${selectedPelanggan.nama} (${Number(selectedPelanggan.point).toLocaleString('id-ID')} poin)` : 'Pilih Pelanggan'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1">
                       {selectedPelanggan && (
-                        <button type="button" onClick={(e) => { e.stopPropagation(); setSelectedPelanggan(null); setGunakanPoin(false); }}
+                        <button type="button" onClick={(e) => { 
+                          e.stopPropagation(); 
+                          setSelectedPelanggan(null); 
+                          setGunakanPoin(false); 
+                          if (metode === 'Tempo') setMetode('tunai');
+                        }}
                           className="w-7 h-7 rounded-md bg-surface-container-high text-on-surface-variant flex items-center justify-center hover:bg-error-container hover:text-on-error-container transition-all shadow-sm">
                           <span className="material-symbols-outlined text-[16px]">close</span>
                         </button>
@@ -1729,14 +2023,15 @@ export default function KasirPage() {
                 <div className="bg-surface-container-low p-sm rounded-lg border border-outline-variant/30 flex space-x-2">
                   <div className="flex-1">
                     <label className="block text-label-sm text-on-surface-variant mb-1 ml-1">Tipe Pesanan</label>
-                    <select
+                    <CustomDropdown
+                      options={[
+                        { value: 'dine-in', label: 'Dine In' },
+                        { value: 'takeaway', label: 'Takeaway' }
+                      ]}
                       value={tipePesanan}
-                      onChange={(e) => setTipePesanan(e.target.value)}
-                      className="w-full h-10 px-3 bg-surface rounded-lg text-body-sm text-on-surface border border-outline-variant focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="dine-in">Dine In (Makan di tempat)</option>
-                      <option value="takeaway">Takeaway (Bungkus)</option>
-                    </select>
+                      onChange={(val) => setTipePesanan(val)}
+                      className="h-10 rounded-lg text-body-sm bg-surface-container-lowest"
+                    />
                   </div>
                   {tipePesanan === 'dine-in' && (
                     <div className="w-1/3">
@@ -1810,9 +2105,9 @@ export default function KasirPage() {
               <div className="flex gap-2">
                 <button
                   type="submit"
-                  disabled={submitting || totalCart === 0 || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))}
+                  disabled={submitting || totalCart === 0 || (metode === "Tempo" && !selectedPelanggan) || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))}
                   className={`w-full h-14 rounded-lg text-title-md font-bold flex justify-center items-center gap-sm shadow-md transition-all ${
-                    submitting || totalCart === 0 || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))
+                    submitting || totalCart === 0 || (metode === "Tempo" && !selectedPelanggan) || (isAdmin && ((pengaturan?.mode_cabang_aktif && !adminCabangId) || !adminKasirId))
                       ? "bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70"
                       : "bg-primary text-on-primary hover:shadow-lg hover:opacity-90 active:scale-95"
                   }`}

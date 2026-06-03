@@ -28,8 +28,8 @@ const GROUP_COLOR = {
 };
 
 const TIPE_PRODUK_OPTIONS = [
-  { value: "retail", label: "Retail (Biasa)" },
-  { value: "resto", label: "Resto (Menu)" },
+  { value: "retail", label: "Retail" },
+  { value: "resto", label: "Resto" },
   { value: "bahan", label: "Bahan Baku" },
 ];
 
@@ -53,7 +53,7 @@ export default function StokPage() {
   // Form add/edit
   const [form, setForm]         = useState({ 
     nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "",
-    tipe_produk: "retail", sku_id: "", image_url: "",
+    tipe_produk: "retail", sku_id: "", image_url: "", aturan_harga: [],
     cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") 
   });
   const [editingId, setEditingId] = useState(null);
@@ -156,6 +156,7 @@ export default function StokPage() {
       tipe_produk : appMode === "resto" ? "resto" : form.tipe_produk,
       sku_id      : appMode === "resto" ? null : form.sku_id,
       image_url   : form.image_url,
+      aturan_harga: form.aturan_harga || [],
     };
 
     try {
@@ -166,7 +167,7 @@ export default function StokPage() {
         await api.post("/products", payload);
         setFormMsg({ type: "success", msg: "Produk berhasil ditambahkan!" });
       }
-      setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
+      setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", aturan_harga: [], cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
       setEditingId(null);
       await loadProducts();
     } catch (err) {
@@ -183,6 +184,7 @@ export default function StokPage() {
       stok: product.stok !== null ? product.stok : "",
       satuan: product.satuan || "pcs",
       modal: product.modal || "",
+      aturan_harga: product.aturan_harga || [],
       cabang_id: product.cabang_id || ""
     });
     setShowForm(true);
@@ -191,7 +193,7 @@ export default function StokPage() {
 
   const handleCancelEdit = () => {
     setEditingId(null);
-    setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
+    setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", aturan_harga: [], cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
     setShowForm(false);
     setFormMsg(null);
   };
@@ -233,7 +235,7 @@ export default function StokPage() {
   };
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh]">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-gutter md:px-margin-page min-h-[100dvh] animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header */}
       <section className="mb-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">
@@ -395,7 +397,7 @@ export default function StokPage() {
 
             {/* Foto File Upload */}
             <div className="space-y-xs">
-              <label className="text-label-md text-on-surface-variant block font-semibold">Foto {appMode === "resto" ? "Menu" : "Barang"} (Maks 2MB)</label>
+              <label className="text-label-md text-on-surface-variant block font-semibold">Foto {appMode === "resto" ? "Menu" : "Barang"}</label>
               <div className="flex gap-sm items-center">
                 <label className="cursor-pointer inline-flex items-center justify-center h-12 px-sm bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 rounded-lg text-label-sm font-medium transition-colors w-full">
                   <span className="material-symbols-outlined mr-xs text-[18px]">upload</span>
@@ -428,7 +430,7 @@ export default function StokPage() {
 
             {/* Harga */}
             <div className="space-y-xs">
-              <label className="text-label-md text-on-surface-variant block font-semibold">Harga Jual (Rp) *</label>
+              <label className="text-label-md text-on-surface-variant block font-semibold">Harga Jual *</label>
               <input 
                 type="text"
                 inputMode="numeric"
@@ -445,11 +447,11 @@ export default function StokPage() {
               />
             </div>
 
-            {/* Modal (Harga Beli) - Hanya untuk Admin */}
+            {/* Modal - Hanya untuk Admin */}
             {isAdmin && appMode !== "resto" && (
               <div className="space-y-xs">
                 <label className="text-label-md text-on-surface-variant block font-semibold flex items-center gap-xs">
-                  Modal (Harga Beli)
+                  Modal
                   <span className="material-symbols-outlined text-on-surface-variant opacity-50" style={{ fontSize: "16px" }} title="Harga modal tidak tampil di kasir/struk">info</span>
                 </label>
                 <input 
@@ -473,6 +475,72 @@ export default function StokPage() {
                 )}
               </div>
             )}
+
+            {/* Aturan Harga Grosir */}
+            <div className="space-y-xs md:col-span-2 lg:col-span-4 bg-surface-container-low p-md rounded-xl border border-outline-variant/30 mt-2">
+              <div className="flex items-center justify-between mb-sm">
+                <label className="text-label-md text-on-surface-variant font-semibold flex items-center gap-xs">
+                  <span className="material-symbols-outlined text-primary" style={{ fontSize: "18px" }}>sell</span>
+                  Harga Grosir
+                </label>
+                <button 
+                  type="button" 
+                  onClick={() => setForm({ ...form, aturan_harga: [...(form.aturan_harga || []), { min_qty: 2, harga: "" }] })}
+                  className="text-label-sm text-primary flex items-center gap-1 hover:underline"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>add</span> Tambah Aturan
+                </button>
+              </div>
+              
+              {(!form.aturan_harga || form.aturan_harga.length === 0) ? (
+                <p className="text-label-sm text-on-surface-variant italic opacity-70">Belum ada aturan harga grosir.</p>
+              ) : (
+                <div className="space-y-sm">
+                  {form.aturan_harga.map((aturan, idx) => (
+                    <div key={idx} className="flex items-center gap-sm">
+                      <div className="flex-1 flex items-center gap-xs">
+                        <span className="text-label-sm whitespace-nowrap">Beli Minimal</span>
+                        <input 
+                          type="number" min="2" value={aturan.min_qty} 
+                          onChange={(e) => {
+                            const newRules = [...form.aturan_harga];
+                            newRules[idx].min_qty = Number(e.target.value);
+                            setForm({ ...form, aturan_harga: newRules });
+                          }}
+                          className="h-10 w-20 rounded border border-[#bfc9c1] bg-surface text-center focus:ring-1 focus:ring-primary text-body-sm" 
+                        />
+                      </div>
+                      <div className="flex-1 flex items-center gap-xs">
+                        <span className="text-label-sm whitespace-nowrap">Harga/pcs Rp</span>
+                        <input 
+                          type="text" inputMode="numeric"
+                          value={aturan.harga ? Number(aturan.harga).toLocaleString('id-ID') : ''}
+                          onChange={(e) => {
+                            const rawVal = e.target.value.replace(/\./g, '');
+                            if (rawVal === '' || /^\d+$/.test(rawVal)) {
+                              const newRules = [...form.aturan_harga];
+                              newRules[idx].harga = rawVal;
+                              setForm({ ...form, aturan_harga: newRules });
+                            }
+                          }}
+                          className="h-10 w-full rounded border border-[#bfc9c1] bg-surface px-2 focus:ring-1 focus:ring-primary text-body-sm" 
+                          placeholder="Contoh: 8500"
+                        />
+                      </div>
+                      <button type="button" 
+                        onClick={() => {
+                          const newRules = form.aturan_harga.filter((_, i) => i !== idx);
+                          setForm({ ...form, aturan_harga: newRules });
+                        }}
+                        className="text-outline hover:text-on-surface hover:bg-surface-container-high p-1 rounded transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">delete</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Satuan — Custom Modern Dropdown */}
             {appMode !== "resto" && (
@@ -561,7 +629,7 @@ export default function StokPage() {
               )}
             </div>
 
-            {/* Pilih Cabang (hanya untuk admin) */}
+            {/* Pilih Cabang */}
             {isAdmin && (
               <div className="space-y-xs md:col-span-2 lg:col-span-4">
                 <label className="text-label-md text-on-surface-variant block font-semibold">Cabang Tujuan *</label>

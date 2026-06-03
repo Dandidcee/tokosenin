@@ -91,7 +91,7 @@ export default function ManajemenCabangPage() {
   };
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-margin-page min-h-screen">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-margin-page min-h-screen animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header */}
       <section className="mb-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">

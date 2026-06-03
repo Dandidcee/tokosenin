@@ -208,7 +208,7 @@ export default function RiwayatPage() {
 
       // Header Row (Row 2)
       const headerRow = worksheet.getRow(2);
-      headerRow.values = ['Order ID', 'Waktu Transaksi', 'Metode Pembayaran', 'Nama Kasir', 'Rincian Pesanan (Items)', 'Pendapatan (Rp)'];
+      headerRow.values = ['Order ID', 'Waktu Transaksi', 'Metode Pembayaran', 'Nama Kasir', 'Rincian Pesanan', 'Pendapatan'];
       headerRow.eachCell((cell) => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E7D32' } };
         cell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
@@ -418,7 +418,7 @@ export default function RiwayatPage() {
   };
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh] print:p-0 print:m-0 print:bg-white">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-gutter md:px-margin-page min-h-[100dvh] print:p-0 print:m-0 print:bg-white animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="print:hidden">
         {/* Header */}
         <section className="mb-lg">

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import CustomDropdown from "../components/CustomDropdown";
 
 export default function KasirFormModal({
@@ -32,8 +33,8 @@ export default function KasirFormModal({
 
   const inputCls = "h-12 w-full rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-md px-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface";
 
-  return (
-    <div className="fixed inset-0 z-[100] lg:hidden flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
       {/* Modal Content - Centered */}
       <div 
         ref={modalRef}
@@ -109,15 +110,31 @@ export default function KasirFormModal({
               </div>
             )}
 
-            {/* Pilih Cabang (hanya untuk admin) */}
+            {/* Pilih Cabang */}
             {isAdmin && (
               <div className="space-y-xs relative z-[15]">
-                <label className="text-label-md text-on-surface-variant block font-semibold">Cabang *</label>
+                <label className="text-label-md text-on-surface-variant block font-semibold">Cabang</label>
                 <CustomDropdown
                   placeholder="Pilih Cabang"
                   options={cabangList.map(c => ({ value: String(c.id), label: c.nama }))}
                   value={String(form.cabang_id || "")}
                   onChange={(val) => setForm({ ...form, cabang_id: val })}
+                />
+              </div>
+            )}
+
+            {/* Pilih Role */}
+            {isAdmin && (
+              <div className="space-y-xs relative z-10">
+                <label className="text-label-md text-on-surface-variant block font-semibold">Role *</label>
+                <CustomDropdown
+                  placeholder="Pilih Role"
+                  options={[
+                    { value: "kasir", label: "Kasir" },
+                    { value: "admin", label: "Admin" }
+                  ]}
+                  value={form.role || "kasir"}
+                  onChange={(val) => setForm({ ...form, role: val })}
                 />
               </div>
             )}
@@ -152,9 +169,9 @@ export default function KasirFormModal({
           <button
             type="button"
             onClick={onSave}
-            disabled={saving || !form.nama_lengkap.trim() || !form.username.trim() || (!editingId && !form.password) || (isAdmin && !form.cabang_id)}
+            disabled={saving || !form.nama_lengkap.trim() || !form.username.trim() || (!editingId && !form.password)}
             className={`w-full h-12 rounded-lg text-label-md font-bold flex items-center justify-center gap-xs shadow-sm transition-all ${
-              saving || !form.nama_lengkap.trim() || !form.username.trim() || (!editingId && !form.password) || (isAdmin && !form.cabang_id)
+              saving || !form.nama_lengkap.trim() || !form.username.trim() || (!editingId && !form.password)
                 ? "bg-surface-container-high text-on-surface-variant cursor-not-allowed opacity-70"
                 : "bg-secondary text-on-secondary hover:shadow-md hover:opacity-90"
             }`}
@@ -175,6 +192,7 @@ export default function KasirFormModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

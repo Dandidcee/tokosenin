@@ -6,22 +6,66 @@ import AlertModal from "./AlertModal";
 import { fetchPengaturan } from "../services/productService";
 import api from "../lib/axios";
 
-const navItems = [
-  { to: "/",          icon: "point_of_sale", label: "Kasir",             filled: true,  adminOnly: false },
-  { to: "/riwayat",   icon: "receipt_long",  label: "Riwayat Transaksi", filled: false, adminOnly: false },
-  { to: "/stok",      icon: "inventory_2",   label: "Manajemen Stok",    filled: false, adminOnly: false },
-  { to: "/laporan",   icon: "analytics",     label: "Laporan Penjualan", filled: false, adminOnly: false },
-  { to: "/dapur", icon: "soup_kitchen", label: "Pesanan Dapur", filled: false, dapurOnly: true },
-  { to: "/laporan-keuntungan", icon: "trending_up", label: "Laporan Keuntungan", filled: false, adminOnly: true },
-  { to: "/manajemen-kasir", icon: "manage_accounts", label: "Manajemen Kasir", filled: false, adminOnly: true },
-  { to: "/manajemen-cabang", icon: "store", label: "Manajemen Cabang", filled: false, adminOnly: true, cabangOnly: true },
-  { to: "/manajemen-pelanggan", icon: "group", label: "Pelanggan & Member", filled: false, adminOnly: false, memberOnly: true },
-  { to: "/manajemen-bank", icon: "account_balance", label: "Manajemen Bank", filled: false, adminOnly: true },
-  { to: "/pengaturan", icon: "settings", label: "Pengaturan", filled: false, adminOnly: true },
-  { to: "/lisensi", icon: "workspace_premium", label: "Lisensi", filled: false, adminOnly: true },
+const menuSections = [
+  {
+    title: "OVERVIEW",
+    items: [
+      { to: "/dashboard", icon: "dashboard", label: "Dashboard", filled: false, adminOnly: false },
+      { to: "/", icon: "point_of_sale", label: "Kasir", filled: true, adminOnly: false },
+      { to: "/dapur", icon: "soup_kitchen", label: "Pesanan Dapur", filled: false, dapurOnly: true },
+    ]
+  },
+  {
+    title: "SALES",
+    items: [
+      { to: "/riwayat", icon: "receipt_long", label: "Riwayat Transaksi", filled: false, adminOnly: false },
+      { to: "/piutang", icon: "account_balance_wallet", label: "Piutang Pelanggan", filled: false, adminOnly: false },
+      { to: "/retur", icon: "assignment_return", label: "Retur Penjualan", filled: false, adminOnly: false },
+      { to: "/rekap-shift", icon: "assignment_turned_in", label: "Rekap Shift", filled: false, adminOnly: false },
+    ]
+  },
+  {
+    title: "PROCUREMENT",
+    items: [
+      { to: "/procurement/po", icon: "assignment", label: "Purchase Order", filled: false, adminOnly: true },
+      { to: "/procurement/penerimaan", icon: "local_shipping", label: "Penerimaan Barang", filled: false, adminOnly: true },
+      { to: "/procurement/retur", icon: "keyboard_return", label: "Retur Supplier", filled: false, adminOnly: true },
+    ]
+  },
+  {
+    title: "MASTER DATA",
+    items: [
+      { to: "/manajemen-pelanggan", icon: "group", label: "Pelanggan & Member", filled: false, adminOnly: false, memberOnly: true },
+      { to: "/manajemen-supplier", icon: "local_shipping", label: "Manajemen Supplier", filled: false, adminOnly: true },
+      { to: "/manajemen-kasir", icon: "manage_accounts", label: "Manajemen Kasir", filled: false, adminOnly: true },
+      { to: "/manajemen-cabang", icon: "store", label: "Manajemen Cabang", filled: false, adminOnly: true, cabangOnly: true },
+      { to: "/manajemen-bank", icon: "account_balance", label: "Manajemen Bank", filled: false, adminOnly: true },
+    ]
+  },
+  {
+    title: "INVENTORY",
+    items: [
+      { to: "/stok", icon: "inventory_2", label: "Manajemen Stok", filled: false, adminOnly: false },
+      { to: "/stok-opname", icon: "fact_check", label: "Stock Opname", filled: false, adminOnly: true },
+      { to: "/mutasi-stok", icon: "swap_horiz", label: "Mutasi Stok", filled: false, adminOnly: true },
+    ]
+  },
+  {
+    title: "ANALITIK & PENGATURAN",
+    items: [
+      { to: "/laporan", icon: "insights", label: "Laporan Penjualan", filled: false, adminOnly: false },
+      { to: "/insights", icon: "monitoring", label: "Advanced Insights", filled: false, adminOnly: true },
+      { to: "/laporan-keuntungan", icon: "account_balance_wallet", label: "Laporan Profit", filled: false, adminOnly: true },
+      { to: "/pengaturan", icon: "settings", label: "Pengaturan Toko", filled: false, adminOnly: true },
+      { to: "/pengaturan-struk", icon: "receipt", label: "Pengaturan Struk", filled: false, adminOnly: true },
+      { to: "/pengaturan-member", icon: "card_membership", label: "Pengaturan Member", filled: false, adminOnly: true, memberOnly: true },
+      { to: "/manage-fitur", icon: "extension", label: "Kelola Fitur", filled: false, adminOnly: true, proOnly: true },
+      { to: "/lisensi", icon: "key", label: "Lisensi Pro", filled: false, adminOnly: true },
+    ]
+  }
 ];
 
-export default function SideNav({ isOpen, onClose }) {
+export default function SideNav({ isOpen, onClose, isCollapsed }) {
   const { kasir, logout } = useAuth();
   const isAdmin = kasir?.role === "admin";
   const [tutupShiftOpen, setTutupShiftOpen] = useState(false);
@@ -120,55 +164,75 @@ export default function SideNav({ isOpen, onClose }) {
 
       {/* Sidebar */}
       <aside className={`
-        fixed top-16 w-[280px] h-[calc(100vh-4rem)] bg-surface-container-low shadow-md border-outline-variant/10 z-[96] flex flex-col
+        fixed top-16 h-[calc(100vh-4rem)] bg-surface-container-low shadow-md border-outline-variant/10 z-[96] flex flex-col
         right-0 lg:right-auto lg:left-0
         border-l lg:border-l-0 lg:border-r
         ${isOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}
-        transition-transform duration-300 ease-in-out
+        w-[75vw] max-w-[280px] ${isCollapsed ? 'lg:w-[80px]' : 'lg:w-[280px]'}
+        transition-all duration-300 ease-in-out overflow-hidden
       `}>
 
         {/* Nav links */}
-        <nav className="flex-grow py-md space-y-sm overflow-y-auto px-sm">
-          {navItems
-            .filter(item => {
+        <nav className="flex-grow py-md space-y-4 overflow-y-auto px-sm pb-20">
+          {menuSections.map((section, sIdx) => {
+            const visibleItems = section.items.filter(item => {
               if (item.adminOnly && !isAdmin) return false;
+              if (item.proOnly && !["pro", "vip"].includes(licenseTier)) return false;
               if (item.cabangOnly && !modeCabangAktif) return false;
               if (item.memberOnly && !modeMemberAktif) return false;
               if (item.dapurOnly) {
                 if (!restoUnlocked) return false;
                 if (!isAdmin && kasir?.role !== "dapur") return false;
               }
-              // Jika login sebagai dapur, sembunyikan semua menu lain kecuali dapur
               if (!isAdmin && isDapur && !item.dapurOnly) return false;
               return true;
-            })
-            .map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              onClick={handleNavClick}
-              className={({ isActive }) =>
-                `flex items-center gap-xs px-md py-sm rounded-lg text-label-md transition-all duration-200 border-2 ${
-                  isActive
-                    ? "bg-primary text-on-primary border-primary shadow-md scale-105 font-bold"
-                    : "bg-surface-container text-on-surface-variant border-transparent hover:bg-surface-container-high hover:border-outline-variant/30"
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className="material-symbols-outlined"
-                    style={{ fontVariationSettings: isActive && item.filled ? "'FILL' 1" : "'FILL' 0" }}
-                  >
-                    {item.icon}
+            });
+
+            if (visibleItems.length === 0) return null;
+
+            return (
+              <div key={sIdx} className="flex flex-col gap-1">
+                {/* Section Header - hidden when collapsed */}
+                {!isCollapsed && (
+                  <span className="text-[11px] font-bold text-on-surface-variant/70 uppercase tracking-wider pl-4 mb-1">
+                    {section.title}
                   </span>
-                  <span className="text-label-md">{item.label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+                )}
+
+                {/* Section Items */}
+                {visibleItems.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === "/"}
+                    onClick={handleNavClick}
+                    className={({ isActive }) =>
+                      `flex items-center py-sm rounded-lg text-label-md transition-all duration-200 border-2 ${isCollapsed ? 'justify-center px-0 gap-0' : 'gap-xs px-md'} ${
+                        isActive
+                          ? "bg-primary text-on-primary border-primary shadow-md scale-105 font-bold"
+                          : "bg-surface-container text-on-surface-variant border-transparent hover:bg-surface-container-high hover:border-outline-variant/30"
+                      }`
+                    }
+                    title={isCollapsed ? item.label : undefined}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span
+                          className="material-symbols-outlined text-[22px] shrink-0"
+                          style={{ fontVariationSettings: isActive && item.filled ? "'FILL' 1" : "'FILL' 0" }}
+                        >
+                          {item.icon}
+                        </span>
+                        <span className={`text-label-md whitespace-nowrap transition-all duration-300 ${isCollapsed ? 'w-0 opacity-0 overflow-hidden ml-0' : 'w-auto opacity-100 ml-2'}`}>
+                          {item.label}
+                        </span>
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
 
         {/* Mulai/Tutup Shift - Hanya untuk Kasir */}
@@ -177,37 +241,40 @@ export default function SideNav({ isOpen, onClose }) {
             {!shiftAktif ? (
               <button 
                 onClick={() => setMulaiShiftOpen(true)}
-                className="w-full py-sm px-md bg-secondary text-on-secondary rounded-lg text-label-md flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95"
+                className={`w-full py-sm bg-secondary text-on-secondary rounded-lg text-label-md flex items-center justify-center gap-sm shadow-sm hover:shadow-md hover:opacity-90 transition-all active:scale-95 ${isCollapsed ? 'lg:px-0' : 'px-md'}`}
+                title={isCollapsed ? "Mulai Shift" : undefined}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>play_circle</span>
-                Mulai Shift
+                <span className="material-symbols-outlined shrink-0" style={{ fontSize: "20px" }}>play_circle</span>
+                <span className={`whitespace-nowrap transition-all duration-300 ${isCollapsed ? 'lg:w-0 lg:opacity-0 lg:overflow-hidden' : 'w-auto opacity-100'}`}>Mulai Shift</span>
               </button>
             ) : (
               <button 
                 onClick={() => setTutupShiftOpen(true)}
-                className="w-full py-sm px-md bg-surface-container-lowest border-2 border-primary text-primary rounded-lg text-label-md flex items-center justify-center gap-sm shadow-sm hover:bg-primary hover:text-on-primary hover:shadow-md transition-all active:scale-95"
+                className={`w-full py-sm bg-surface-container-lowest border-2 border-primary text-primary rounded-lg text-label-md flex items-center justify-center gap-sm shadow-sm hover:bg-primary hover:text-on-primary hover:shadow-md transition-all active:scale-95 ${isCollapsed ? 'lg:px-0' : 'px-md'}`}
+                title={isCollapsed ? "Tutup Shift" : undefined}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>stop_circle</span>
-                Tutup Shift
+                <span className="material-symbols-outlined shrink-0" style={{ fontSize: "20px" }}>stop_circle</span>
+                <span className={`whitespace-nowrap transition-all duration-300 ${isCollapsed ? 'lg:w-0 lg:opacity-0 lg:overflow-hidden' : 'w-auto opacity-100'}`}>Tutup Shift</span>
               </button>
             )}
           </div>
         )}
 
         {/* Footer links */}
-        <footer className="border-t border-outline-variant/20 py-sm space-y-sm px-sm pb-20 lg:pb-sm">
-          <div className="px-md py-sm mb-xs bg-primary-container/20 rounded-lg flex items-center justify-between gap-sm">
-            <div className="flex items-center gap-sm overflow-hidden">
+        <footer className={`border-t border-outline-variant/20 py-sm space-y-sm pb-20 lg:pb-sm ${isCollapsed ? 'lg:px-2' : 'px-sm'}`}>
+          <div className={`py-sm mb-xs bg-primary-container/20 rounded-lg flex items-center justify-between gap-sm transition-all duration-300 ${isCollapsed ? 'lg:px-2 lg:flex-col lg:justify-center' : 'px-md'}`}>
+            <div className={`flex items-center gap-sm overflow-hidden ${isCollapsed ? 'lg:justify-center' : ''}`}>
               <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-label-md shrink-0">
                 {kasir?.nama_lengkap?.charAt(0).toUpperCase() || "K"}
               </div>
-              <div className="overflow-hidden">
+              <div className={`overflow-hidden transition-all duration-300 ${isCollapsed ? 'lg:w-0 lg:opacity-0 lg:h-0' : 'w-auto opacity-100'}`}>
                 <p className="text-label-md text-on-surface truncate">{kasir?.nama_lengkap || "Kasir"}</p>
                 <p className="text-[10px] text-on-surface-variant uppercase tracking-wider">{kasir?.role || "kasir"}</p>
               </div>
             </div>
             {isAdmin && (
-              <div className={`px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider 
+              <div className={`py-0.5 rounded text-[10px] uppercase font-bold tracking-wider text-center transition-all duration-300
+                ${isCollapsed ? 'lg:hidden' : 'px-2'}
                 ${licenseTier === 'vip' ? 'bg-error/20 text-error' : 
                   licenseTier === 'pro' ? 'bg-tertiary/20 text-tertiary' : 
                   licenseTier === 'standard' ? 'bg-primary/20 text-primary' : 'bg-surface-variant text-on-surface-variant'}`}>
@@ -218,10 +285,11 @@ export default function SideNav({ isOpen, onClose }) {
           
           <button 
             onClick={logout}
-            className="w-full flex items-center gap-xs px-md py-sm rounded-lg text-label-md text-error bg-error-container/20 hover:bg-error-container/40 border-2 border-transparent hover:border-error/30 transition-all duration-200"
+            className={`w-full flex items-center gap-xs py-sm rounded-lg text-label-md text-error bg-error-container/20 hover:bg-error-container/40 border-2 border-transparent hover:border-error/30 transition-all duration-200 ${isCollapsed ? 'lg:justify-center lg:px-0' : 'px-md'}`}
+            title={isCollapsed ? "Keluar Akun" : undefined}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>logout</span>
-            <span>Tutup Shift</span>
+            <span className="material-symbols-outlined shrink-0" style={{ fontSize: "18px" }}>logout</span>
+            <span className={`whitespace-nowrap transition-all duration-300 ${isCollapsed ? 'lg:w-0 lg:opacity-0 lg:overflow-hidden' : 'w-auto opacity-100'}`}>Keluar Akun</span>
           </button>
         </footer>
 

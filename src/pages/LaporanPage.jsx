@@ -413,7 +413,7 @@ export default function LaporanPage() {
   };
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-gutter md:px-margin-page min-h-[100dvh]">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-gutter md:px-margin-page min-h-[100dvh] animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* Header + Filter */}
       <section className="mb-lg">

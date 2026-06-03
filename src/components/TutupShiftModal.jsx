@@ -15,6 +15,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
   // Input saldo fisik
   const [tunaiInput, setTunaiInput] = useState("");
   const [qrisInput, setQrisInput] = useState("");
+  const [midtransInput, setMidtransInput] = useState("");
   const [transferInput, setTransferInput] = useState({}); // per bank
   const [catatan, setCatatan] = useState("");
   
@@ -29,18 +30,13 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
     tunaiTotal: 0,
     qrCount: 0,
     qrTotal: 0,
+    midtransCount: 0,
+    midtransTotal: 0,
     transferCount: 0,
     transferTotal: 0,
     transferPerBank: {}, // total per bank dari sistem
     shiftMulai: null
   });
-
-  useEffect(() => {
-    if (isOpen && kasir) {
-      loadShiftData();
-      loadBankList();
-    }
-  }, [isOpen, kasir]);
 
   const loadBankList = async () => {
     try {
@@ -79,7 +75,8 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
 
       if (transaksi) {
         const tunai = transaksi.filter(t => t.metode_pembayaran === "tunai");
-        const qr = transaksi.filter(t => t.metode_pembayaran === "qr");
+        const qr = transaksi.filter(t => t.metode_pembayaran === "qr" || t.metode_pembayaran === "qris_manual");
+        const midtrans = transaksi.filter(t => t.metode_pembayaran === "midtrans");
         const transfer = transaksi.filter(t => t.metode_pembayaran === "transfer");
 
         // Hitung total transfer per bank
@@ -99,6 +96,8 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
           tunaiTotal: tunai.reduce((sum, t) => sum + Number(t.total_harga || 0), 0),
           qrCount: qr.length,
           qrTotal: qr.reduce((sum, t) => sum + Number(t.total_harga || 0), 0),
+          midtransCount: midtrans.length,
+          midtransTotal: midtrans.reduce((sum, t) => sum + Number(t.total_harga || 0), 0),
           transferCount: transfer.length,
           transferTotal: transfer.reduce((sum, t) => sum + Number(t.total_harga || 0), 0),
           transferPerBank,
@@ -129,6 +128,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
   // Hitung selisih
   const selisihTunai = (Number(tunaiInput) || 0) - shiftData.tunaiTotal;
   const selisihQris = (Number(qrisInput) || 0) - shiftData.qrTotal;
+  const selisihMidtrans = (Number(midtransInput) || 0) - shiftData.midtransTotal;
   
   const selisihTransfer = {};
   Object.keys(shiftData.transferPerBank).forEach(bank => {
@@ -137,7 +137,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
     selisihTransfer[bank] = input - sistem;
   });
 
-  const totalSelisih = selisihTunai + selisihQris + Object.values(selisihTransfer).reduce((sum, val) => sum + val, 0);
+  const totalSelisih = selisihTunai + selisihQris + selisihMidtrans + Object.values(selisihTransfer).reduce((sum, val) => sum + val, 0);
 
   const handleNext = () => {
     // Validasi input
@@ -154,7 +154,16 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
       setAlertModal({
         isOpen: true,
         title: "Input Tidak Lengkap",
-        message: "Mohon input saldo QRIS!",
+        message: "Mohon input saldo QRIS Manual!",
+        type: "warning"
+      });
+      return;
+    }
+    if (shiftData.midtransTotal > 0 && !midtransInput) {
+      setAlertModal({
+        isOpen: true,
+        title: "Input Tidak Lengkap",
+        message: "Mohon input saldo Midtrans agar tercatat di fisik!",
         type: "warning"
       });
       return;
@@ -207,7 +216,8 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
       head: [["Metode", "Jumlah", "Total Sistem", "Total Fisik", "Selisih"]],
       body: [
         ["Tunai", `${shiftData.tunaiCount}×`, rupiah(shiftData.tunaiTotal), rupiah(Number(tunaiInput) || 0), formatSelisih(selisihTunai)],
-        ["QRIS", `${shiftData.qrCount}×`, rupiah(shiftData.qrTotal), rupiah(Number(qrisInput) || 0), formatSelisih(selisihQris)],
+        ["QRIS Manual", `${shiftData.qrCount}×`, rupiah(shiftData.qrTotal), rupiah(Number(qrisInput) || 0), formatSelisih(selisihQris)],
+        ["Midtrans", `${shiftData.midtransCount}×`, rupiah(shiftData.midtransTotal), rupiah(Number(midtransInput) || 0), formatSelisih(selisihMidtrans)],
         ...Object.keys(shiftData.transferPerBank).map(bank => [
           `Transfer - ${bank}`,
           "-",
@@ -215,7 +225,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
           rupiah(Number(transferInput[bank]) || 0),
           formatSelisih(selisihTransfer[bank])
         ]),
-        ["TOTAL", `${shiftData.totalTransaksi}×`, rupiah(shiftData.totalPenjualan), rupiah((Number(tunaiInput) || 0) + (Number(qrisInput) || 0) + Object.values(transferInput).reduce((sum, val) => sum + (Number(val) || 0), 0)), formatSelisih(totalSelisih)]
+        ["TOTAL", `${shiftData.totalTransaksi}×`, rupiah(shiftData.totalPenjualan), rupiah((Number(tunaiInput) || 0) + (Number(qrisInput) || 0) + (Number(midtransInput) || 0) + Object.values(transferInput).reduce((sum, val) => sum + (Number(val) || 0), 0)), formatSelisih(totalSelisih)]
       ],
       theme: "grid",
       headStyles: { fillColor: [11, 87, 58], textColor: 255, fontStyle: "bold" },
@@ -265,6 +275,10 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
         qr_total: shiftData.qrTotal,
         qr_fisik: Number(qrisInput) || 0,
         qr_selisih: selisihQris,
+        midtrans_count: shiftData.midtransCount,
+        midtrans_total: shiftData.midtransTotal,
+        midtrans_fisik: Number(midtransInput) || 0,
+        midtrans_selisih: selisihMidtrans,
         transfer_count: shiftData.transferCount,
         transfer_total: shiftData.transferTotal,
         transfer_detail: Object.keys(shiftData.transferPerBank).map(bank => ({
@@ -423,6 +437,42 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
                 </div>
               )}
 
+              {/* Input Midtrans */}
+              {shiftData.midtransTotal > 0 && (
+                <div className="bg-surface-container-lowest rounded-lg p-md border border-outline-variant/20 mt-4">
+                  <div className="flex items-center justify-between mb-sm">
+                    <h3 className="text-headline-sm text-on-surface flex items-center gap-xs">
+                      <span className="material-symbols-outlined text-primary">credit_card</span>
+                      Midtrans
+                    </h3>
+                    <span className="text-label-md text-on-surface-variant">
+                      Sistem: {rupiah(shiftData.midtransTotal)}
+                    </span>
+                  </div>
+                  <div className="space-y-xs">
+                    <label className="text-label-md text-on-surface-variant block">
+                      Konfirmasi Saldo Midtrans *
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-md top-1/2 -translate-y-1/2 text-body-md text-on-surface-variant">Rp</span>
+                      <input
+                        type="text"
+                        value={formatRupiah(midtransInput)}
+                        onChange={handleInputChange(setMidtransInput)}
+                        placeholder="0"
+                        className="h-12 w-full pl-12 pr-md rounded-lg border border-[#bfc9c1] bg-surface-container-low text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface font-medium"
+                      />
+                    </div>
+                    <p className="text-label-sm text-on-surface-variant">Biasanya sama dengan sistem, isi manual untuk konfirmasi fisik/dashboard.</p>
+                    {midtransInput && (
+                      <p className={`text-label-sm font-bold ${selisihMidtrans === 0 ? "text-on-surface" : "text-[#FFC107]"}`}>
+                        Selisih: {formatSelisih(selisihMidtrans)} {selisihMidtrans > 0 ? "(Lebih)" : selisihMidtrans < 0 ? "(Kurang)" : "(Pas)"}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Input Transfer per Bank */}
               {Object.keys(shiftData.transferPerBank).length > 0 && (
                 <div className="bg-surface-container-lowest rounded-lg p-md border border-outline-variant/20">
@@ -481,7 +531,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
 
               {/* Catatan */}
               <div className="space-y-xs">
-                <label className="text-label-md text-on-surface-variant block">Catatan (Opsional)</label>
+                <label className="text-label-md text-on-surface-variant block">Catatan</label>
                 <textarea
                   value={catatan}
                   onChange={(e) => setCatatan(e.target.value)}
@@ -551,21 +601,31 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
                     </div>
                   )}
 
-                  {/* QRIS */}
-                  {shiftData.qrTotal > 0 && (
-                    <div className="flex justify-between items-center p-sm bg-surface-container rounded-lg">
-                      <div>
-                        <p className="text-label-md text-on-surface font-bold flex items-center gap-xs">
-                          <span className="material-symbols-outlined text-primary" style={{ fontSize: "18px" }}>qr_code_2</span>
-                          QRIS
-                        </p>
-                        <p className="text-label-sm text-on-surface-variant">
-                          Sistem: {rupiah(shiftData.qrTotal)} • Fisik: {rupiah(Number(qrisInput) || 0)}
-                        </p>
-                      </div>
-                      <p className={`text-label-md font-bold ${selisihQris === 0 ? "text-on-surface" : "text-[#FFC107]"}`}>
-                        {formatSelisih(selisihQris)}
-                      </p>
+                  {/* QRIS & Midtrans */}
+                  {(shiftData.qrTotal > 0 || shiftData.midtransTotal > 0) && (
+                    <div className="space-y-sm">
+                      {shiftData.qrTotal > 0 && (
+                        <div className="flex justify-between items-center bg-surface-container-low p-sm rounded-lg">
+                          <span className="text-label-md font-bold text-on-surface">QRIS Manual</span>
+                          <div className="text-right">
+                            <p className="text-body-md font-bold text-on-surface">{formatSelisih(selisihQris)}</p>
+                            <p className="text-label-sm text-on-surface-variant">
+                              Sistem: {rupiah(shiftData.qrTotal)} • Fisik: {rupiah(Number(qrisInput) || 0)}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      {shiftData.midtransTotal > 0 && (
+                        <div className="flex justify-between items-center bg-surface-container-low p-sm rounded-lg">
+                          <span className="text-label-md font-bold text-on-surface">Midtrans</span>
+                          <div className="text-right">
+                            <p className="text-body-md font-bold text-on-surface">{formatSelisih(selisihMidtrans)}</p>
+                            <p className="text-label-sm text-on-surface-variant">
+                              Sistem: {rupiah(shiftData.midtransTotal)} • Fisik: {rupiah(Number(midtransInput) || 0)}
+                            </p>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 

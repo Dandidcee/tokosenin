@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "../context/AuthContext";
 import { fetchPengaturan, updatePengaturan, updatePengaturanRahasia } from "../services/productService";
 import api from "../lib/axios";
@@ -35,6 +36,7 @@ export default function PengaturanPage() {
   const [restoUnlocked, setRestoUnlocked] = useState(false);
   const [barcodeUnlocked, setBarcodeUnlocked] = useState(false);
   const [customStrukUnlocked, setCustomStrukUnlocked] = useState(false);
+  const [licenseTier, setLicenseTier] = useState("basic");
 
   // Custom Struk
   const [catatanStruk, setCatatanStruk] = useState("");
@@ -63,7 +65,7 @@ export default function PengaturanPage() {
   const [saving, setSaving] = useState(false);
   const [pesan, setPesan] = useState({ text: "", type: "" });
 
-  // Keamanan Akun (Ganti Password)
+  // Keamanan Akun
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -95,6 +97,7 @@ export default function PengaturanPage() {
       setRestoUnlocked(data.limits?.resto_unlocked ?? false);
       setBarcodeUnlocked(data.limits?.barcode ?? false);
       setCustomStrukUnlocked(data.limits?.custom_struk ?? false);
+      setLicenseTier(data.license_tier || "basic");
       setCatatanStruk(data.catatan_struk || "");
       setStrukFooter(data.struk_footer || "");
     }
@@ -185,7 +188,7 @@ export default function PengaturanPage() {
   };
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-margin-page min-h-screen">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-margin-page min-h-screen animate-in fade-in slide-in-from-bottom-4 duration-500">
       <section className="mb-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden mb-lg">
           {/* Aksen background dekoratif */}
@@ -204,7 +207,7 @@ export default function PengaturanPage() {
 
         <div className="space-y-gutter">
 
-          {/* Form Pengaturan (Hanya Admin) */}
+          {/* Form Pengaturan */}
           {isAdmin && (
             <div className="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/20 p-md">
               <h3 className="text-headline-md text-primary mb-md flex items-center gap-xs">
@@ -218,7 +221,7 @@ export default function PengaturanPage() {
 
                 <div className="space-y-xs">
                   <label className="text-label-sm text-on-surface-variant font-medium block">
-                    Nama Toko (Akan dicetak di Struk)
+                    Nama Toko
                   </label>
                   <input
                     type="text"
@@ -232,7 +235,7 @@ export default function PengaturanPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
                   <div className="space-y-xs">
                     <label className="text-label-sm text-on-surface-variant font-medium block">
-                      Biaya Layanan (Nominal Rp)
+                      Biaya Layanan
                     </label>
                     <div className="relative">
                       <span className="absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant">Rp</span>
@@ -267,42 +270,11 @@ export default function PengaturanPage() {
 
                 <div className="pt-sm border-t border-outline-variant/20 mt-md space-y-md">
                   <ToggleSwitch
-                    label="Mode Multi-Cabang"
-                    description="Aktifkan jika warung/toko Anda memiliki banyak cabang. Jika dimatikan, opsi pilihan cabang di kasir akan disembunyikan."
-                    checked={modeCabangAktif}
-                    onChange={(e) => setModeCabangAktif(e.target.checked)}
-                  />
-                  <ToggleSwitch
-                    label="Notifikasi Suara (Sound)"
+                    label="Notifikasi Suara"
                     description="Mainkan suara notifikasi ketika ada pesanan baru masuk."
                     checked={notifikasiSoundAktif}
                     onChange={(e) => setNotifikasiSoundAktif(e.target.checked)}
                   />
-                  {barcodeUnlocked && (
-                    <ToggleSwitch
-                      label="Scanner Barcode"
-                      description="Aktifkan fitur pencarian produk menggunakan scanner barcode kamera."
-                      checked={modeBarcodeAktif}
-                      onChange={(e) => setModeBarcodeAktif(e.target.checked)}
-                    />
-                  )}
-                  {restoUnlocked && (
-                    <div className="flex items-center justify-between p-sm border border-outline-variant/30 rounded-lg hover:bg-surface-container-lowest transition-colors">
-                      <div>
-                        <p className="text-label-md text-on-surface font-semibold">Mode Restoran (KDS)</p>
-                        <p className="text-label-sm text-on-surface-variant">Aktifkan input meja dan fitur Kitchen Display System.</p>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input 
-                          type="checkbox" 
-                          className="sr-only peer" 
-                          checked={appMode === 'resto'} 
-                          onChange={(e) => setAppMode(e.target.checked ? 'resto' : 'retail')} 
-                        />
-                        <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-                      </label>
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-sm pt-sm">
@@ -330,191 +302,7 @@ export default function PengaturanPage() {
           )
 }
 
-{/* PENGATURAN STRUK (Hanya Admin & Jika Unlocked) */ }
-{
-  isAdmin && customStrukUnlocked && (
-    <div className="bg-surface-container-lowest p-md rounded-xl shadow-sm border border-outline-variant/20 relative overflow-hidden mb-lg">
-      <div className="absolute top-0 left-0 w-1 h-full bg-tertiary"></div>
-      <div className="flex items-center gap-sm mb-md pb-xs border-b border-outline-variant/20">
-        <div className="w-10 h-10 rounded-full bg-tertiary-container/30 flex items-center justify-center text-tertiary">
-          <span className="material-symbols-outlined">receipt_long</span>
-        </div>
-        <div>
-          <h3 className="text-title-md font-bold text-on-surface">Pengaturan Struk Custom</h3>
-          <p className="text-label-sm text-on-surface-variant">Atur catatan dan footer pada struk print</p>
-        </div>
-      </div>
-
-      <div className="space-y-md">
-        <div className="space-y-xs">
-          <label className="text-label-sm font-medium text-on-surface-variant">Catatan Bawah Struk 1</label>
-          <input
-            type="text"
-            value={catatanStruk}
-            onChange={(e) => setCatatanStruk(e.target.value)}
-            placeholder="Contoh: Terima kasih sudah berbelanja"
-            className="w-full h-10 px-sm rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
-          />
-        </div>
-        <div className="space-y-xs">
-          <label className="text-label-sm font-medium text-on-surface-variant">Catatan Bawah Struk 2 (Footer)</label>
-          <input
-            type="text"
-            value={strukFooter}
-            onChange={(e) => setStrukFooter(e.target.value)}
-            placeholder="Contoh: Barang yang sudah dibeli tidak dapat dikembalikan"
-            className="w-full h-10 px-sm rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
-          />
-        </div>
-        <div className="flex items-center gap-sm pt-sm border-t border-outline-variant/10 mt-xs">
-          <button
-            onClick={handleSavePengaturan}
-            disabled={saving}
-            className="py-2.5 px-6 bg-tertiary text-on-tertiary rounded-lg text-label-md font-bold flex items-center gap-2 hover:opacity-90 transition-all shadow-md disabled:opacity-50"
-          >
-            {saving ? (
-              <LoadingDots size="sm" />
-            ) : (
-              <span className="material-symbols-outlined text-[18px]">save</span>
-            )}
-            {saving ? "Menyimpan..." : "Simpan Pengaturan Struk"}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-{/* PENGATURAN MEMBER & DISKON */ }
-{
-  isAdmin && (
-    <div className="bg-surface-container-lowest p-md rounded-xl shadow-sm border border-outline-variant/20 relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-1 h-full bg-secondary"></div>
-      <div className="flex items-center gap-sm mb-md pb-xs border-b border-outline-variant/20">
-        <div className="w-10 h-10 rounded-full bg-secondary-container/30 flex items-center justify-center text-secondary">
-          <span className="material-symbols-outlined">loyalty</span>
-        </div>
-        <div>
-          <h3 className="text-title-md font-bold text-on-surface">Member & Diskon</h3>
-          <p className="text-label-sm text-on-surface-variant">Atur poin loyalitas dan diskon global</p>
-        </div>
-      </div>
-
-      <div className="space-y-md">
-
-        {/* Mode Member */}
-        <div className="p-sm bg-surface-container-low rounded-lg border border-outline-variant/20 space-y-md">
-          <ToggleSwitch
-            label="Mode Member (Loyalitas)"
-            description="Aktifkan untuk memberikan Poin setiap kali pelanggan berbelanja. Menu Pelanggan akan muncul di sidebar."
-            checked={modeMemberAktif}
-            onChange={(e) => setModeMemberAktif(e.target.checked)}
-          />
-
-          {modeMemberAktif && (
-            <div className="space-y-sm pt-sm border-t border-outline-variant/20">
-              <div className="space-y-xs">
-                <label className="text-label-sm font-medium text-on-surface-variant">Rasio Dapat Poin</label>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-body-md text-on-surface">Belanja Rp</span>
-                  <input
-                    type="number"
-                    min="1"
-                    value={memberRasioDapatPoin}
-                    onChange={(e) => setMemberRasioDapatPoin(e.target.value)}
-                    className="h-10 w-28 px-sm rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface text-center"
-                  />
-                  <span className="text-body-md text-on-surface">= 1 Poin</span>
-                </div>
-                <p className="text-label-sm text-on-surface-variant">Contoh: Belanja Rp 10.000 = 1 Poin</p>
-              </div>
-
-              <div className="pt-sm border-t border-outline-variant/20">
-                <ToggleSwitch
-                  label="Izinkan Tukar Poin Jadi Diskon"
-                  description="Pelanggan dapat memotong harga menggunakan poin mereka saat membayar di kasir."
-                  checked={memberBisaTukarDiskon}
-                  onChange={(e) => setMemberBisaTukarDiskon(e.target.checked)}
-                />
-              </div>
-
-              {memberBisaTukarDiskon && (
-                <div className="space-y-xs pt-sm border-t border-outline-variant/20">
-                  <label className="text-label-sm font-medium text-on-surface-variant">Nilai Tukar Poin</label>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-body-md text-on-surface">1 Poin = Diskon Rp</span>
-                    <input
-                      type="number"
-                      min="1"
-                      value={memberRasioTukarPoin}
-                      onChange={(e) => setMemberRasioTukarPoin(e.target.value)}
-                      className="h-10 w-28 px-sm rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface text-center"
-                    />
-                  </div>
-                  <p className="text-label-sm text-on-surface-variant">Contoh: 1 Poin = potongan Rp 100</p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Diskon Global */}
-        <div className="p-sm bg-surface-container-low rounded-lg border border-outline-variant/20 space-y-md">
-          <ToggleSwitch
-            label="Diskon Global Aktif"
-            description="Potongan harga otomatis berlaku untuk semua transaksi di Kasir saat diaktifkan."
-            checked={diskonGlobalAktif}
-            onChange={(e) => setDiskonGlobalAktif(e.target.checked)}
-          />
-
-          {diskonGlobalAktif && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-md pt-sm border-t border-outline-variant/20">
-              <div className="space-y-xs">
-                <label className="text-label-sm font-medium text-on-surface-variant">Nama Diskon</label>
-                <input
-                  type="text"
-                  value={diskonGlobalNama}
-                  onChange={(e) => setDiskonGlobalNama(e.target.value)}
-                  placeholder="Contoh: Diskon Kemerdekaan"
-                  className="w-full h-10 px-sm rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
-                />
-              </div>
-              <div className="space-y-xs">
-                <label className="text-label-sm font-medium text-on-surface-variant">Persentase Diskon (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={diskonGlobalPersen}
-                  onChange={(e) => setDiskonGlobalPersen(e.target.value)}
-                  className="w-full h-10 px-sm rounded-lg border border-[#bfc9c1] bg-surface-container-lowest text-body-md focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-sm pt-sm border-t border-outline-variant/10 mt-xs">
-          <button
-            onClick={handleSavePengaturan}
-            disabled={saving}
-            className="py-2.5 px-6 bg-secondary text-on-secondary rounded-lg text-label-md font-bold flex items-center gap-2 hover:opacity-90 transition-all shadow-md disabled:opacity-50"
-          >
-            {saving ? (
-              <LoadingDots size="sm" />
-            ) : (
-              <span className="material-symbols-outlined text-[18px]">save</span>
-            )}
-            {saving ? "Menyimpan..." : "Simpan Member & Diskon"}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-
-{/* Pengaturan Pembayaran (Hanya Admin) */ }
+{/* Pengaturan Pembayaran */ }
 {
   isAdmin && (
     <div className="bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant/20 p-md">
@@ -535,7 +323,7 @@ export default function PengaturanPage() {
             onChange={(e) => setPembayaranTunaiAktif(e.target.checked)}
           />
           <ToggleSwitch
-            label="Midtrans (Gateway)"
+            label="Midtrans"
             description="Integrasi Midtrans QRIS/VA otomatis."
             checked={pembayaranMidtransAktif}
             onChange={(e) => setPembayaranMidtransAktif(e.target.checked)}
@@ -562,7 +350,7 @@ export default function PengaturanPage() {
               Gambar QRIS Toko
             </h4>
             <p className="text-label-sm text-on-surface-variant">
-              Unggah gambar QRIS. Gambar ini akan ditampilkan di layar kasir ketika memilih metode pembayaran QRIS. (Maks 2MB).
+              Unggah gambar QRIS. Gambar ini akan ditampilkan di layar kasir ketika memilih metode pembayaran QRIS..
             </p>
 
             <div className="flex flex-col sm:flex-row items-start gap-md pt-sm">
@@ -606,17 +394,17 @@ export default function PengaturanPage() {
             </p>
 
             <div className="bg-surface-container-low p-sm rounded-lg border border-outline-variant/30 flex flex-col gap-1 mt-sm">
-              <span className="text-label-sm font-semibold text-primary">Notification URL (Webhook)</span>
+              <span className="text-label-sm font-semibold text-primary">Notification URL</span>
               <p className="text-label-sm text-on-surface-variant mb-1">Copy URL ini dan paste ke menu Settings &gt; Configuration &gt; Notification URL di Dashboard Midtrans Anda:</p>
               <code className="text-body-sm bg-surface-container-highest p-2 rounded text-on-surface break-all select-all">
-                {import.meta.env.VITE_SUPABASE_URL}/functions/v1/midtrans-webhook
+                {import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/midtrans/webhook
               </code>
             </div>
 
             <div className="space-y-md pt-sm">
               <div className="space-y-xs">
                 <label className="text-label-sm text-on-surface-variant font-medium block">
-                  Midtrans Server Key (Ganti jika perlu)
+                  Midtrans Server Key
                 </label>
                 <input
                   type="password"
@@ -655,26 +443,7 @@ export default function PengaturanPage() {
 }
 
 
-{/* Info Versi */ }
-<div className="bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant/20 p-md mb-lg">
-  <h3 className="text-headline-md text-primary mb-md flex items-center gap-xs">
-    <span className="material-symbols-outlined">info</span>
-    Informasi Aplikasi
-  </h3>
-  <div className="space-y-xs text-body-md">
-    {[
-      ["Nama Aplikasi", "Kasir Toko Senin"],
-      ["Versi", "1.0.0"],
-    ].map(([k, v]) => (
-      <div key={k} className="flex justify-between border-b border-outline-variant/10 py-xs">
-        <span className="text-on-surface-variant">{k}</span>
-        <span className="text-on-surface font-medium">{v}</span>
-      </div>
-    ))}
-  </div>
-</div>
-
-{/* Ganti Password (Semua Role) */ }
+{/* Ganti Password */ }
 <div className="bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant/20 p-md">
   <h3 className="text-headline-md text-primary mb-md flex items-center gap-xs">
     <span className="material-symbols-outlined">lock</span>
@@ -720,7 +489,7 @@ export default function PengaturanPage() {
         <button
           type="submit"
           disabled={pwdLoading}
-          className="py-2.5 px-6 bg-error text-on-error rounded-lg text-label-md font-bold flex items-center gap-2 hover:opacity-90 transition-all shadow-md disabled:opacity-50"
+          className="py-2.5 px-6 bg-primary text-on-primary rounded-lg text-label-md font-bold flex items-center gap-2 hover:opacity-90 transition-all shadow-md disabled:opacity-50"
         >
           {pwdLoading ? (
             <LoadingDots size="sm" />
@@ -740,6 +509,192 @@ export default function PengaturanPage() {
 </div>
         </div >
       </section >
+
+      {/* ===== 2FA SECTION ===== */}
+      <TwoFASection />
+
+      {/* Info Versi */ }
+      <div className="bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant/20 p-md mt-lg">
+        <h3 className="text-headline-md text-primary mb-md flex items-center gap-xs">
+          <span className="material-symbols-outlined">info</span>
+          Informasi Aplikasi
+        </h3>
+        <div className="space-y-xs text-body-md">
+          {[
+            ["Nama Aplikasi", "Kasir Toko Senin"],
+            ["Versi", "1.0.0"],
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between border-b border-outline-variant/10 py-xs">
+              <span className="text-on-surface-variant">{k}</span>
+              <span className="text-on-surface font-medium">{v}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
     </main >
+  );
+}
+
+// ─── Komponen 2FA Setup ─────────────────────────────────────────────────────
+function TwoFASection() {
+  const { kasir } = useAuth();
+  const [step, setStep] = useState("idle"); // idle | setup | verify
+  const [qrCode, setQrCode] = useState(null);
+  const [secret, setSecret] = useState(null);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [error, setError] = useState(null);
+  const [showWarningPopup, setShowWarningPopup] = useState(false);
+
+  const handleSetup = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await api.post("/auth/2fa/setup");
+      setQrCode(data.qrCode);
+      setSecret(data.secret);
+      setStep("verify");
+    } catch (err) {
+      setError(err.response?.data?.message || "Gagal memulai setup 2FA.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await api.post("/auth/2fa/verify-setup", { token: verifyCode });
+      setMessage("✅ 2FA berhasil diaktifkan! Akun Anda sekarang lebih aman.");
+      setStep("done");
+    } catch (err) {
+      setError(err.response?.data?.message || "Kode tidak valid. Coba lagi.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="mt-lg">
+      <div className="bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant/20 p-md">
+        <h3 className="text-headline-md text-primary mb-md flex items-center gap-xs">
+          <span className="material-symbols-outlined">security</span>
+          Autentikasi Dua Faktor (2FA)
+        </h3>
+        <div className="space-y-md text-body-md text-on-surface-variant">
+          <p className="text-label-sm text-on-surface-variant">
+            Autentikasi dua faktor (2FA) menambahkan lapisan keamanan ekstra. Setelah diaktifkan, Anda perlu memasukkan kode dari aplikasi Google Authenticator setiap kali login.
+          </p>
+
+        {step === "idle" && (
+          <button
+            onClick={() => setShowWarningPopup(true)}
+            disabled={loading}
+            className="py-2.5 px-6 bg-primary text-on-primary rounded-lg text-label-md font-bold flex items-center gap-2 hover:opacity-90 transition-all shadow-md disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined text-[18px]">security</span>
+            {loading ? "Mempersiapkan..." : "Aktifkan 2FA"}
+          </button>
+        )}
+
+        {showWarningPopup && createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+            <div className="bg-surface-container-lowest rounded-2xl w-full max-w-md p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-outline-variant/20">
+              <h3 className="text-title-lg font-bold text-primary mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined">warning</span>
+                Peringatan
+              </h3>
+              <p className="text-body-md text-on-surface-variant mb-6 leading-relaxed">
+                Apakah anda yakin ingin mengaktifkan google 2FA, ini akan membuat akun anda semakin aman, namun jika anda lupa kunci nya atau kehilangan akses ke 2FA developer tidak dapat melakukan apapun
+              </p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowWarningPopup(false)}
+                  className="px-5 py-2.5 rounded-lg text-label-md font-bold text-on-surface hover:bg-surface-container-high transition-colors"
+                >
+                  Batal
+                </button>
+                <button
+                  onClick={() => {
+                    setShowWarningPopup(false);
+                    handleSetup();
+                  }}
+                  className="px-5 py-2.5 rounded-lg text-label-md font-bold bg-primary text-on-primary hover:opacity-90 transition-opacity"
+                >
+                  Lanjutkan
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+        {step === "verify" && qrCode && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="p-4 bg-surface-container rounded-xl space-y-4">
+              <p className="text-label-md font-semibold text-on-surface">Langkah 1: Scan QR Code</p>
+              <p className="text-body-sm text-on-surface-variant">
+                Buka Google Authenticator / Authy, lalu scan QR Code berikut:
+              </p>
+              <div className="flex justify-center">
+                <img src={qrCode} alt="QR Code 2FA" className="w-48 h-48 rounded-xl border border-outline-variant/30 shadow-sm" />
+              </div>
+              <div className="bg-surface-container-high p-3 rounded-lg">
+                <p className="text-label-xs text-on-surface-variant mb-1">Atau masukkan secret key manual:</p>
+                <code className="text-label-sm font-mono text-primary break-all">{secret}</code>
+              </div>
+            </div>
+
+            <form onSubmit={handleVerify} className="space-y-4">
+              <div>
+                <label className="text-label-md text-on-surface-variant block mb-2">
+                  Langkah 2: Masukkan Kode Verifikasi
+                </label>
+                <input
+                  type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6}
+                  required value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ""))}
+                  className="w-full h-12 text-center text-headline-sm tracking-[0.5em] rounded-lg border border-outline-variant/50 bg-surface-container text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="000000"
+                />
+              </div>
+              {error && (
+                <div className="p-3 bg-error/10 text-error rounded-lg flex items-center gap-2 text-label-sm">
+                  <span className="material-symbols-outlined text-[16px]">error</span>{error}
+                </div>
+              )}
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  disabled={loading || verifyCode.length !== 6}
+                  className="flex-1 py-2.5 px-6 bg-primary text-on-primary rounded-lg text-label-md font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-md disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-[18px]">verified_user</span>
+                  {loading ? "Memverifikasi..." : "Aktifkan 2FA"}
+                </button>
+                <button
+                  type="button" onClick={() => { setStep("idle"); setQrCode(null); setVerifyCode(""); }}
+                  className="py-2.5 px-6 bg-surface-container text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container-high transition-all"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {step === "done" && message && (
+          <div className="p-4 bg-green-50 text-green-800 rounded-xl flex items-center gap-3 border border-green-200">
+            <span className="material-symbols-outlined text-green-600" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
+            <p className="text-body-sm font-medium">{message}</p>
+          </div>
+        )}
+        </div>
+      </div>
+    </section>
   );
 }

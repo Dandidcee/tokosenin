@@ -45,7 +45,18 @@ export async function fetchPengaturan() {
       pembayaran_transfer_aktif: false,
       qris_image_url: null,
       mode_cabang_aktif: true,
-      nama_toko: 'Toko Senin'
+      nama_toko: 'Toko Senin',
+      struk_logo: null,
+      struk_footer: null,
+      struk_show_cashier: true,
+      struk_show_date: true,
+      struk_show_customer: true,
+      struk_show_address: true,
+      struk_show_name: true,
+      struk_show_points: true,
+      struk_show_watermark: true,
+      struk_show_diskon: true,
+      struk_show_pajak: true
     };
   }
 }

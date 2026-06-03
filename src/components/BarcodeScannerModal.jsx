@@ -165,7 +165,7 @@ export default function BarcodeScannerModal({ isOpen, onClose, products, onAddTo
           
           <div className="text-center mt-5 mb-5">
             <p className="text-[15px] font-bold text-[#191c1d]">Arahkan Barcode ke Dalam Kotak</p>
-            <p className="text-[12px] text-[#707973] mt-1">Jauhkan HP sedikit jika kamera buram (tidak fokus).</p>
+            <p className="text-[12px] text-[#707973] mt-1">Jauhkan HP sedikit jika kamera buram.</p>
           </div>
           
           {/* Found Product UI */}

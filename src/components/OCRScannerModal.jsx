@@ -87,7 +87,7 @@ export default function OCRScannerModal({ isOpen, onClose, onScan }) {
         <div className="bg-primary text-on-primary p-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-2xl">document_scanner</span>
-            <h2 className="text-title-lg font-bold">Scan Label / Teks (OCR)</h2>
+            <h2 className="text-title-lg font-bold">Scan Label / Teks</h2>
           </div>
           <button
             onClick={onClose}

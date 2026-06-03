@@ -86,8 +86,14 @@ export default function SuccessModal({
             <div className="bg-white p-6 rounded-lg shadow-sm font-mono text-sm">
               {/* Header Toko */}
               <div className="text-center border-b-2 border-dashed border-gray-300 pb-4 mb-4">
+                {pengaturan?.struk_logo && (
+                  <div className="flex justify-center mb-3">
+                    <img src={pengaturan.struk_logo} alt="Logo" className="max-h-16 w-auto grayscale" />
+                  </div>
+                )}
                 <h1 className="text-lg font-bold uppercase tracking-wider">{lastTx.namaToko || "Toko Senin"}</h1>
-                {lastTx.namaCabang && <p className="text-sm font-semibold mt-1">{lastTx.namaCabang}</p>}
+                {pengaturan?.struk_show_name !== false && lastTx.namaCabang && <p className="text-sm font-semibold mt-1">{lastTx.namaCabang}</p>}
+                {pengaturan?.struk_show_address !== false && lastTx.alamatCabang && <p className="text-xs mt-1">{lastTx.alamatCabang}</p>}
                 <p className="text-xs mt-2">Order: #{lastTx.orderNumber}</p>
               </div>
 
@@ -112,19 +118,19 @@ export default function SuccessModal({
                   <span>Subtotal</span>
                   <span>{rupiah(lastTx._payload?.subtotal || lastTx.totalHarga)}</span>
                 </div>
-                {(lastTx.diskonGlobalRp > 0) && (
+                {pengaturan?.struk_show_diskon !== false && (lastTx.diskonGlobalRp > 0) && (
                   <div className="flex justify-between text-green-600 font-medium">
                     <span>🎉 {lastTx.diskonGlobalNama}</span>
                     <span>- {rupiah(lastTx.diskonGlobalRp)}</span>
                   </div>
                 )}
-                {(lastTx.diskonPoinRp > 0) && (
+                {pengaturan?.struk_show_points !== false && (lastTx.diskonPoinRp > 0) && (
                   <div className="flex justify-between text-amber-600 font-medium">
                     <span>⭐ Tukar {lastTx.poinDipakai} Poin</span>
                     <span>- {rupiah(lastTx.diskonPoinRp)}</span>
                   </div>
                 )}
-                {(lastTx._payload?.pajak > 0) && (
+                {pengaturan?.struk_show_pajak !== false && (lastTx._payload?.pajak > 0) && (
                   <div className="flex justify-between">
                     <span>Pajak</span>
                     <span>{rupiah(lastTx._payload.pajak)}</span>
@@ -146,28 +152,32 @@ export default function SuccessModal({
               </div>
 
               {/* Pelanggan & Poin */}
-              {lastTx.pelanggan && (
+              {(pengaturan?.struk_show_customer !== false || pengaturan?.struk_show_points !== false) && lastTx.pelanggan && (
                 <div className="border-t border-dashed border-gray-300 mt-3 pt-3 text-xs space-y-1">
-                  <div className="flex justify-between">
-                    <span>Member</span>
-                    <span className="font-semibold">{lastTx.pelanggan.nama}</span>
-                  </div>
-                  {lastTx.poinDidapat > 0 && (
+                  {pengaturan?.struk_show_customer !== false && (
+                    <div className="flex justify-between">
+                      <span>Member</span>
+                      <span className="font-semibold">{lastTx.pelanggan.nama}</span>
+                    </div>
+                  )}
+                  {pengaturan?.struk_show_points !== false && lastTx.poinDidapat > 0 && (
                     <div className="flex justify-between text-amber-600">
                       <span>⭐ Poin Didapat</span>
                       <span className="font-bold">+{lastTx.poinDidapat} Poin</span>
                     </div>
                   )}
-                  {lastTx.poinDipakai > 0 && (
+                  {pengaturan?.struk_show_points !== false && lastTx.poinDipakai > 0 && (
                     <div className="flex justify-between text-gray-500">
                       <span>Poin Digunakan</span>
                       <span>- {lastTx.poinDipakai} Poin</span>
                     </div>
                   )}
-                  <div className="flex justify-between">
-                    <span>Sisa Poin</span>
-                    <span className="font-semibold">{Number(lastTx.pelanggan.point) + (lastTx.poinDidapat || 0) - (lastTx.poinDipakai || 0)} Poin</span>
-                  </div>
+                  {pengaturan?.struk_show_points !== false && (
+                    <div className="flex justify-between">
+                      <span>Sisa Poin</span>
+                      <span className="font-semibold">{Number(lastTx.pelanggan.point) + (lastTx.poinDidapat || 0) - (lastTx.poinDipakai || 0)} Poin</span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -217,8 +227,8 @@ export default function SuccessModal({
               {/* Footer */}
               <div className="text-center mt-4 pt-4 border-t border-dashed border-gray-300 text-xs text-gray-500">
                 <p>{pengaturan?.catatan_struk || "— Terima kasih sudah berbelanja —"}</p>
-                {(pengaturan?.struk_footer || "Barang yang sudah dibeli tidak dapat dikembalikan") !== "-" && (
-                  <p className="mt-1">{pengaturan?.struk_footer || "Barang yang sudah dibeli tidak dapat dikembalikan"}</p>
+                {pengaturan?.struk_show_watermark !== false && (
+                  <p className="mt-1 font-semibold italic">Managed by tokosenin.com</p>
                 )}
               </div>
             </div>

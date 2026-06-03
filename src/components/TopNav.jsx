@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import api from "../lib/axios";
 import { fetchPengaturan } from "../services/productService";
 
-export default function TopNav({ onMenuToggle }) {
+export default function TopNav({ onMenuToggle, onDesktopMenuToggle, isCollapsed }) {
   const { kasir } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -13,10 +13,29 @@ export default function TopNav({ onMenuToggle }) {
   const [notifikasiSoundAktif, setNotifikasiSoundAktif] = useState(true);
   const [licenseValid, setLicenseValid] = useState(true);
 
+  const getPageTitle = (path) => {
+    switch(path) {
+      case '/': return 'Kasir';
+      case '/riwayat': return 'Riwayat Transaksi';
+      case '/stok': return 'Manajemen Stok';
+      case '/laporan': return 'Laporan Penjualan';
+      case '/laporan-keuntungan': return 'Laporan Keuntungan';
+      case '/manajemen-kasir': return 'Manajemen Kasir';
+      case '/manajemen-pelanggan': return 'Manajemen Pelanggan';
+      case '/manajemen-bank': return 'Manajemen Bank';
+      case '/manajemen-cabang': return 'Manajemen Cabang';
+      case '/dapur': return 'Dapur';
+      case '/pengaturan': return 'Pengaturan';
+      case '/notifikasi': return 'Notifikasi';
+      case '/lisensi': return 'Lisensi';
+      default: return 'Kasir';
+    }
+  };
+
   const handleNotifClick = (e) => {
     if (location.pathname === "/notifikasi") {
       e.preventDefault();
-      navigate("/"); // Kembali ke halaman utama (Kasir)
+      navigate("/"); // Kembali ke halaman utama
     }
   };
   
@@ -100,25 +119,62 @@ export default function TopNav({ onMenuToggle }) {
           PERHATIAN: Lisensi Anda sudah kadaluarsa. Beberapa fitur aplikasi mungkin dibatasi. Silakan perbarui lisensi Anda.
         </div>
       )}
-      <header className={`flex justify-between items-center w-full px-margin-page h-16 z-[100] fixed left-0 right-0 bg-surface border-b border-outline-variant/20 shadow-sm ${!licenseValid ? 'top-10' : 'top-0'}`}>
+      <header className={`flex items-center w-full h-16 z-[100] fixed left-0 right-0 bg-surface border-b border-outline-variant/20 shadow-sm ${!licenseValid ? 'top-10' : 'top-0'}`}>
 
-      {/* Brand */}
-      <div className="flex items-center gap-sm shrink-0">
-        <span
-          className="material-symbols-outlined text-primary text-3xl"
-          style={{ fontVariationSettings: "'FILL' 1" }}
-        >
-          storefront
-        </span>
-        <span className="text-headline-md font-bold text-primary">Toko Senin</span>
+      {/* ===== LEFT SIDE ===== */}
+      <div className="flex items-center shrink-0 h-full">
+
+        {/* DESKTOP: Brand Area (matches SideNav width) */}
+        <div className={`hidden lg:flex items-center h-full transition-all duration-300 overflow-hidden ${isCollapsed ? 'w-[80px] justify-center' : 'w-[280px] px-6 gap-3'}`}>
+          <span
+            className="material-symbols-outlined text-primary text-3xl shrink-0"
+            style={{ fontVariationSettings: "'FILL' 1" }}
+          >
+            storefront
+          </span>
+          <span className={`text-headline-md font-bold text-primary whitespace-nowrap transition-opacity duration-300 ${isCollapsed ? 'opacity-0 w-0' : 'opacity-100 w-auto'}`}>
+            Toko Senin
+          </span>
+        </div>
+
+        {/* MOBILE/TABLET: Logo + Toko Senin di kiri */}
+        <div className="flex lg:hidden items-center gap-2 px-4">
+          <span
+            className="material-symbols-outlined text-primary text-2xl shrink-0"
+            style={{ fontVariationSettings: "'FILL' 1" }}
+          >
+            storefront
+          </span>
+          <span className="text-title-lg font-bold text-primary whitespace-nowrap">
+            Toko Senin
+          </span>
+        </div>
+
+        {/* DESKTOP ONLY: Hamburger + Divider + Breadcrumb */}
+        <div className="hidden lg:flex items-center gap-4 px-6">
+          <button
+            onClick={onDesktopMenuToggle}
+            className="material-symbols-outlined text-on-surface p-2 -ml-2 hover:bg-surface-container-high rounded-full transition-colors"
+            title="Toggle Sidebar"
+          >
+            menu
+          </button>
+          <div className="h-6 w-px bg-outline-variant/50"></div>
+          <span className="text-title-md font-bold text-on-surface">
+            {getPageTitle(location.pathname)}
+          </span>
+        </div>
       </div>
 
-      {/* Right icons */}
-      <div className="flex items-center gap-xs shrink-0">
-        <div className="hidden sm:flex flex-col items-end mr-2">
-          <span className="text-label-md text-on-surface font-semibold">{kasir?.nama_lengkap || "Kasir"}</span>
+      {/* ===== RIGHT SIDE ===== */}
+      <div className="flex items-center gap-xs shrink-0 ml-auto pr-3 lg:pr-6">
+        {/* User info - semua ukuran, text lebih kecil di mobile */}
+        <div className="flex flex-col items-end mr-1">
+          <span className="text-label-md text-on-surface font-semibold leading-tight">{kasir?.nama_lengkap || "Kasir"}</span>
           <span className="text-[10px] text-on-surface-variant uppercase tracking-wider">{kasir?.role || "kasir"}</span>
         </div>
+
+        {/* Notifikasi - semua ukuran */}
         <NavLink
           to="/notifikasi"
           onClick={handleNotifClick}
@@ -132,9 +188,9 @@ export default function TopNav({ onMenuToggle }) {
         >
           {({ isActive }) => (
             <>
-              <span 
+              <span
                 className={unreadCount > 0 ? "animate-[wiggle_1s_ease-in-out_infinite]" : ""}
-                style={{ 
+                style={{
                   fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0",
                   display: 'block'
                 }}
@@ -147,10 +203,11 @@ export default function TopNav({ onMenuToggle }) {
             </>
           )}
         </NavLink>
-        {/* Hamburger Menu Button - Mobile Only */}
-        <button 
+
+        {/* Hamburger - mobile/tablet only, paling kanan */}
+        <button
           onClick={onMenuToggle}
-          className="material-symbols-outlined text-on-surface-variant p-2 hover:bg-surface-container-high rounded-full transition-colors lg:hidden"
+          className="material-symbols-outlined text-on-surface p-2 hover:bg-surface-container-high rounded-full transition-colors lg:hidden"
           title="Menu"
         >
           menu

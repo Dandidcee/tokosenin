@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { fetchPelangganList, addPelanggan, updatePelanggan, deletePelanggan, updatePoinPelangganManual } from "../services/productService";
 import LoadingDots from "../components/LoadingDots";
 
@@ -12,6 +13,7 @@ export default function ManajemenPelangganPage() {
   const [formData, setFormData] = useState({ nama: "", no_hp: "", alamat: "", nik: "" });
   const [poinData, setPoinData] = useState({ diff: 0, catatan: "" });
   const [saving, setSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     loadData();
@@ -99,7 +101,7 @@ export default function ManajemenPelangganPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[100vh] items-center justify-center lg:ml-[280px]">
+      <div className="flex h-[100vh] items-center justify-center lg:ml-[var(--sidebar-width,280px)] animate-in fade-in slide-in-from-bottom-4 duration-500">
         <div className="flex flex-col items-center gap-2">
           <LoadingDots size="lg" className="text-primary my-4 mx-auto" />
           <p className="text-body-md text-on-surface-variant">Memuat pelanggan...</p>
@@ -109,7 +111,7 @@ export default function ManajemenPelangganPage() {
   }
 
   return (
-    <main className="pt-20 pb-8 lg:ml-[280px] px-4 md:px-margin-page min-h-screen animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-4 md:px-margin-page min-h-screen animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header */}
       <section className="mb-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-6 md:p-8 rounded-2xl shadow-sm relative overflow-hidden">
@@ -128,145 +130,212 @@ export default function ManajemenPelangganPage() {
         </div>
       </section>
 
-      {/* Toolbar */}
-      <div className="flex justify-end gap-sm mb-md">
+      {/* Toolbar & Search */}
+      <div className="flex flex-col sm:flex-row justify-between items-center gap-sm mb-md">
+        <div className="relative w-full sm:w-96">
+          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+          <input
+            type="text"
+            placeholder="Cari pelanggan..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 bg-surface rounded-xl border border-outline-variant/30 text-body-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all"
+          />
+        </div>
         <button
           onClick={() => handleOpenModal()}
-          className="h-14 px-md bg-primary text-on-primary rounded-xl text-label-md font-medium flex items-center gap-xs hover:shadow-md hover:scale-105 transition-all duration-300 shadow-sm"
+          className="w-full sm:w-auto h-12 px-md bg-primary text-on-primary rounded-xl text-label-md font-medium flex items-center justify-center gap-xs hover:shadow-md hover:scale-105 transition-all duration-300 shadow-sm"
         >
           <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>person_add</span>
-          <span className="hidden sm:inline">Tambah Pelanggan</span>
+          <span>Tambah Pelanggan</span>
         </button>
       </div>
 
-      {/* Table */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
-        <div className="p-gutter bg-surface-container-lowest border-b border-outline-variant/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="text-title-lg text-on-surface font-bold">Daftar Pelanggan</h3>
-            <p className="text-body-md text-on-surface-variant mt-1">{pelangganList.length} pelanggan terdaftar</p>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[600px]">
-            <thead>
-              <tr className="bg-surface-container-lowest border-b border-outline-variant/30 text-label-sm uppercase tracking-wider text-on-surface-variant">
-                <th className="px-md py-sm">Nama Pelanggan</th>
-                <th className="px-md py-sm">No. HP</th>
-                <th className="text-center px-md py-sm">Poin Loyalitas</th>
-                <th className="px-md py-sm">Alamat</th>
-                <th className="text-center px-md py-sm w-[150px]">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/20">
-              {pelangganList.map((item) => (
-                <tr key={item.id} className="transition-colors hover:bg-surface-container-lowest/50">
-                  <td className="p-4 font-medium">{item.nama}</td>
-                  <td className="p-4">{item.no_hp || "-"}</td>
-                  <td className="p-4 text-center">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-container text-on-primary-container">
-                      {Number(item.point).toLocaleString('id-ID')} Poin
-                    </span>
-                  </td>
-                  <td className="p-4">{item.alamat || "-"}</td>
-                  <td className="p-4">
-                    <div className="flex items-center justify-center gap-xs">
-                      <button
+      {/* Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-md">
+        {pelangganList
+          .filter(p => !searchQuery || p.nama?.toLowerCase().includes(searchQuery.toLowerCase()) || p.no_hp?.includes(searchQuery))
+          .map((item) => (
+          <div key={item.id} className="bg-surface rounded-2xl shadow-sm border border-outline-variant/30 p-5 flex flex-col hover:shadow-md hover:border-primary/30 transition-all duration-300">
+            {/* Card Header: Avatar & Info */}
+            <div className="flex items-start gap-4 mb-4">
+              <div className="w-14 h-14 rounded-full bg-primary flex items-center justify-center text-on-primary text-title-lg font-bold shrink-0 shadow-sm">
+                {item.nama ? item.nama.charAt(0).toUpperCase() : '?'}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-title-md font-bold text-on-surface truncate">{item.nama}</h3>
+                <div className="flex items-center gap-2 mt-1 flex-wrap">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold shadow-sm border uppercase tracking-wider ${
+                      Number(item.point) >= 1000 ? 'bg-gradient-to-r from-amber-400 to-yellow-600 text-white border-amber-500' :
+                      Number(item.point) >= 500 ? 'bg-amber-100 text-amber-800 border-amber-200' :
+                      Number(item.point) >= 100 ? 'bg-slate-100 text-slate-700 border-slate-200' :
+                      'bg-orange-50 text-orange-800 border-orange-100'
+                    }`}>
+                    {Number(item.point) >= 1000 ? 'VIP' :
+                      Number(item.point) >= 500 ? 'Gold' :
+                      Number(item.point) >= 100 ? 'Silver' :
+                      'Bronze'
+                    }
+                  </span>
+                  <span className="text-label-sm text-on-surface-variant font-medium bg-surface-container-highest px-2 py-0.5 rounded-md cursor-pointer hover:bg-primary-container hover:text-on-primary-container transition-colors"
                         onClick={() => {
                           setSelectedItem(item);
                           setPoinData({ diff: 0, catatan: "" });
                           setShowPoinModal(true);
                         }}
-                        className="w-10 h-10 flex items-center justify-center text-tertiary bg-tertiary/10 hover:bg-tertiary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
-                        title="Atur Poin"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">stars</span>
-                      </button>
-                      <button
-                        onClick={() => handleOpenModal(item)}
-                        className="w-10 h-10 flex items-center justify-center text-primary bg-primary/10 hover:bg-primary hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
-                        title="Edit"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">edit</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedItem(item);
-                          setShowDeleteModal(true);
-                        }}
-                        className="w-10 h-10 flex items-center justify-center text-error bg-error/10 hover:bg-error hover:text-white rounded-full transition-all group-hover:scale-110 shadow-sm"
-                        title="Hapus"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">delete</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {pelangganList.length === 0 && (
-                <tr>
-                  <td colSpan="5" className="p-8 text-center text-on-surface-variant">
-                    Belum ada data pelanggan.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                        title="Atur Poin">
+                    {Number(item.point).toLocaleString('id-ID')} poin
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Card Body: Contact Info */}
+            <div className="space-y-2 mb-6 flex-1">
+              <div className="flex items-center gap-3 text-body-md text-on-surface-variant">
+                <span className="material-symbols-outlined text-[18px]">call</span>
+                <span className="truncate">{item.no_hp || "-"}</span>
+              </div>
+              <div className="flex items-start gap-3 text-body-md text-on-surface-variant">
+                <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5">location_on</span>
+                <span className="line-clamp-2">{item.alamat || "-"}</span>
+              </div>
+            </div>
+
+            {/* Card Footer: Actions */}
+            <div className="flex items-center gap-2 pt-4 border-t border-outline-variant/20 mt-auto">
+              <button
+                onClick={() => handleOpenModal(item)}
+                className="flex-1 h-10 flex items-center justify-center gap-1.5 bg-secondary-container/50 text-on-secondary-container rounded-lg hover:bg-secondary-container transition-colors text-label-md font-medium"
+              >
+                <span className="material-symbols-outlined text-[16px]">edit</span>
+                Edit
+              </button>
+              <button
+                onClick={() => {
+                  setSelectedItem(item);
+                  setShowDeleteModal(true);
+                }}
+                className="flex-1 h-10 flex items-center justify-center gap-1.5 bg-surface-container-highest text-on-surface-variant rounded-lg hover:bg-outline-variant/30 transition-colors text-label-md font-medium"
+              >
+                <span className="material-symbols-outlined text-[16px]">delete</span>
+                Hapus
+              </button>
+            </div>
+          </div>
+        ))}
+
+        {pelangganList.length === 0 && (
+          <div className="col-span-full py-12 flex flex-col items-center justify-center text-on-surface-variant bg-surface rounded-2xl border border-outline-variant/30 border-dashed">
+            <span className="material-symbols-outlined text-[48px] mb-2 opacity-50">group_off</span>
+            <p className="text-body-lg font-medium">Belum ada pelanggan.</p>
+            <p className="text-body-md opacity-80">Tambahkan pelanggan pertama Anda!</p>
+          </div>
+        )}
       </div>
 
       {/* Modal Tambah/Edit */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
-            <h2 className="mb-4 text-title-lg font-bold text-on-surface">
-              {selectedItem ? "Edit Pelanggan" : "Tambah Pelanggan"}
-            </h2>
-            <form onSubmit={handleSave} className="space-y-4">
+      {showModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-2xl rounded-xl bg-surface shadow-xl animate-in zoom-in-95 duration-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="bg-primary px-6 py-4 flex items-center justify-between shrink-0">
+              <h2 className="text-title-lg font-bold text-on-primary flex items-center gap-2">
+                <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>person_add</span>
+                {selectedItem ? "Edit Pelanggan" : "Tambah Pelanggan Baru"}
+              </h2>
+              <button onClick={() => setShowModal(false)} className="text-on-primary/80 hover:text-white transition-colors flex items-center justify-center">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleSave} className="flex flex-col min-h-0">
+              <div className="p-6 overflow-y-auto space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-label-sm font-medium text-on-surface-variant">Nama Pelanggan</label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.nama}
+                      onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
+                      className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                      placeholder="Masukkan nama lengkap"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-label-sm font-medium text-on-surface-variant">No. Handphone</label>
+                    <input
+                      type="text"
+                      value={formData.no_hp}
+                      onChange={(e) => setFormData({ ...formData, no_hp: e.target.value })}
+                      className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                      placeholder="08xxxxxxxxxx"
+                    />
+                  </div>
+                </div>
+
+                {/* Aktivasi Loyalty Member */}
+                <div className="flex items-center justify-between p-4 bg-primary/5 rounded-xl border border-primary/20">
+                  <div>
+                    <h4 className="text-label-md font-bold text-on-surface">Aktivasi Loyalty Member</h4>
+                    <p className="text-label-sm text-on-surface-variant">Member mendapat poin, voucher, dan harga khusus.</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="is_member" className="w-4 h-4 rounded text-primary" defaultChecked />
+                    <label htmlFor="is_member" className="text-label-sm font-medium text-on-surface">Member</label>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-label-sm font-medium text-on-surface-variant">Provinsi</label>
+                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
+                      <option value="">Pilih Provinsi</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-label-sm font-medium text-on-surface-variant">Kota/Kabupaten</label>
+                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
+                      <option value="">Pilih Kota/Kabupaten</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-label-sm font-medium text-on-surface-variant">Kecamatan</label>
+                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
+                      <option value="">Pilih Kecamatan</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-label-sm font-medium text-on-surface-variant">Kelurahan</label>
+                    <select className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface-variant outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
+                      <option value="">Pilih Kelurahan</option>
+                    </select>
+                  </div>
+                </div>
+
               <div className="space-y-1">
-                <label className="text-label-sm font-medium text-on-surface-variant">Nama Pelanggan *</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.nama}
-                  onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
-                  className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                  placeholder="Nama Lengkap"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-label-sm font-medium text-on-surface-variant">No. WhatsApp / HP</label>
-                <input
-                  type="text"
-                  value={formData.no_hp}
-                  onChange={(e) => setFormData({ ...formData, no_hp: e.target.value })}
-                  className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                  placeholder="08123456789"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-label-sm font-medium text-on-surface-variant">Alamat (Opsional)</label>
+                <label className="text-label-sm font-medium text-on-surface-variant">Alamat Detail</label>
                 <textarea
                   value={formData.alamat}
                   onChange={(e) => setFormData({ ...formData, alamat: e.target.value })}
                   className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                  rows="2"
+                  rows="3"
+                  placeholder="Alamat lengkap pelanggan"
                 ></textarea>
               </div>
+              </div>
               
-              <div className="mt-6 flex justify-end gap-2">
+              <div className="p-4 border-t border-outline-variant/20 bg-surface flex justify-end gap-3 shrink-0 rounded-b-xl">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-full px-4 py-2 text-label-lg font-medium text-on-surface-variant hover:bg-surface-container-highest"
+                  className="rounded-xl px-6 py-2.5 text-label-lg font-bold text-on-surface-variant bg-surface border border-outline-variant/30 hover:bg-surface-container-lowest transition-colors shadow-sm"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-full bg-primary px-6 py-2 text-label-lg font-medium text-on-primary shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
+                  className="rounded-xl bg-primary px-6 py-2.5 text-label-lg font-bold text-on-primary shadow-sm hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2 transition-colors"
                 >
                   {saving ? (
                     <LoadingDots size="sm" />
@@ -276,17 +345,28 @@ export default function ManajemenPelangganPage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Modal Poin */}
-      {showPoinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
-            <h2 className="mb-2 text-title-lg font-bold text-on-surface">
-              Atur Poin Loyalitas
-            </h2>
-            <p className="mb-4 text-body-sm text-on-surface-variant">Pelanggan: <b>{selectedItem?.nama}</b><br/>Poin Saat Ini: <b>{selectedItem?.point}</b></p>
+      {showPoinModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-xl bg-surface shadow-xl animate-in zoom-in-95 duration-200 overflow-hidden flex flex-col">
+            <div className="bg-primary px-6 py-4 flex items-center justify-between shrink-0">
+              <h2 className="text-title-lg font-bold text-on-primary flex items-center gap-2">
+                <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>stars</span>
+                Atur Poin Loyalitas
+              </h2>
+              <button onClick={() => setShowPoinModal(false)} className="text-on-primary/80 hover:text-white transition-colors flex items-center justify-center">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+            <p className="mb-4 text-body-sm text-on-surface-variant bg-surface-container-lowest p-3 rounded-lg border border-outline-variant/30">
+              Pelanggan: <b className="text-on-surface">{selectedItem?.nama}</b><br/>
+              Poin Saat Ini: <b className="text-primary">{Number(selectedItem?.point).toLocaleString('id-ID')}</b>
+            </p>
             <form onSubmit={handleSavePoin} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-label-sm font-medium text-on-surface-variant">Tukar / Tambah Poin</label>
@@ -298,48 +378,59 @@ export default function ManajemenPelangganPage() {
                   className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-2.5 text-body-md text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   placeholder="Gunakan minus (-) untuk mengurangi"
                 />
-                <p className="text-[11px] text-on-surface-variant mt-1">Gunakan angka minus (misal: -50) untuk memotong poin saat pelanggan klaim hadiah fisik.</p>
+                <p className="text-[11px] text-on-surface-variant mt-1">Gunakan angka minus untuk memotong poin saat pelanggan klaim hadiah fisik.</p>
               </div>
-              <div className="mt-6 flex justify-end gap-2">
+              <div className="mt-8 flex justify-end gap-3 border-t border-outline-variant/20 pt-4">
                 <button
                   type="button"
                   onClick={() => setShowPoinModal(false)}
-                  className="rounded-full px-4 py-2 text-label-lg font-medium text-on-surface-variant hover:bg-surface-container-highest"
+                  className="rounded-xl px-6 py-2.5 text-label-lg font-bold text-on-surface-variant bg-surface border border-outline-variant/30 hover:bg-surface-container-lowest transition-colors shadow-sm"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-full bg-primary px-6 py-2 text-label-lg font-medium text-on-primary shadow hover:bg-primary/90 disabled:opacity-50"
+                  className="rounded-xl bg-primary px-6 py-2.5 text-label-lg font-bold text-on-primary shadow-sm hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {saving ? 'Menyimpan...' : 'Update Poin'}
                 </button>
               </div>
             </form>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Modal Hapus */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-xl bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200">
-            <h2 className="mb-2 text-title-lg font-bold text-on-surface">Hapus Pelanggan?</h2>
+      {showDeleteModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-xl bg-surface shadow-xl animate-in zoom-in-95 duration-200 overflow-hidden flex flex-col">
+            <div className="bg-surface-container-highest px-6 py-4 flex items-center justify-between shrink-0 border-b border-outline-variant/30">
+              <h2 className="text-title-lg font-bold text-on-surface flex items-center gap-2">
+                <span className="material-symbols-outlined text-on-surface-variant" style={{ fontVariationSettings: "'FILL' 1" }}>warning</span>
+                Hapus Pelanggan?
+              </h2>
+              <button onClick={() => setShowDeleteModal(false)} className="text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
             <p className="mb-6 text-body-md text-on-surface-variant">
               Apakah Anda yakin ingin menghapus pelanggan <span className="font-bold text-on-surface">{selectedItem?.nama}</span>? Data tidak dapat dikembalikan.
             </p>
-            <div className="flex justify-end gap-2">
+            <div className="mt-8 flex justify-end gap-3 border-t border-outline-variant/20 pt-4">
               <button
                 onClick={() => setShowDeleteModal(false)}
-                className="rounded-full px-4 py-2 text-label-lg font-medium text-on-surface-variant hover:bg-surface-container-highest"
+                className="rounded-xl px-6 py-2.5 text-label-lg font-bold text-on-surface-variant bg-surface border border-outline-variant/30 hover:bg-surface-container-lowest transition-colors shadow-sm"
               >
                 Batal
               </button>
               <button
                 onClick={handleDelete}
                 disabled={saving}
-                className="rounded-full bg-error px-6 py-2 text-label-lg font-medium text-on-error shadow hover:bg-error/90 disabled:opacity-50 flex items-center gap-2"
+                className="rounded-xl bg-surface-container-highest px-6 py-2.5 text-label-lg font-bold text-on-surface-variant shadow-sm hover:bg-outline-variant/30 disabled:opacity-50 flex items-center gap-2 border border-outline-variant/30 transition-colors"
               >
                 {saving ? (
                   <LoadingDots size="sm" />
@@ -347,8 +438,10 @@ export default function ManajemenPelangganPage() {
                 Hapus
               </button>
             </div>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </main>
   );
