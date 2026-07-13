@@ -853,7 +853,7 @@ export default function KasirPage() {
     // Hanya tampilkan preview untuk tunai, BELUM simpan ke database
     setLastTx({
       orderNumber: newOrderNumber,
-      items: cart,
+      items: cartWithGrosir,
       totalCart,
       diskonGlobalRp,
       diskonGlobalNama: pengaturan.diskon_global_nama,
@@ -879,7 +879,7 @@ export default function KasirPage() {
         metode_pembayaran : metode,
         nama_bank         : metode === "transfer" ? namaBank : null,
         jumlah_bayar      : metode === "tunai" ? bayar : null,
-        kembalian         : metode === "tunai" ? bayar - totalSetelahDiskon : null,
+        kembalian         : metode === "tunai" ? Math.round(bayar - totalSetelahDiskon) : null,
         nama_kasir        : selectedKasir?.nama_lengkap || "Unknown",
         kasir_id          : isAdmin ? adminKasirId : (kasir?.id || null),
         cabang_id         : isAdmin ? adminCabangId : (kasir?.cabang_id || null),
@@ -1058,76 +1058,77 @@ export default function KasirPage() {
   
   if (!isAdmin && !shiftAktif) {
     return (
-      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-2 sm:px-4 md:px-margin-page min-h-[100dvh] flex items-center justify-center bg-surface-container-lowest relative overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <main className="pt-20 pb-8 lg:ml-[var(--sidebar-width,280px)] px-2 sm:px-4 md:px-margin-page min-h-[100dvh] flex items-center justify-center bg-[#eaf4f4] relative overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
         
-        {/* Decorative background elements */}
-        <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-primary/20 rounded-full blur-[100px] pointer-events-none"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-secondary/20 rounded-full blur-[100px] pointer-events-none"></div>
+        {/* Background Decorative Circles (Match Login Page) */}
+        <div className="absolute -top-[20%] -right-[10%] w-[60vw] h-[60vw] rounded-full border-[25px] border-[#cce3e3] opacity-70 pointer-events-none"></div>
+        <div className="absolute -bottom-[20%] right-[15%] w-[40vw] h-[40vw] rounded-full border-[20px] border-[#cce3e3] opacity-60 pointer-events-none"></div>
+        <div className="absolute top-[10%] -left-[10%] w-[30vw] h-[30vw] rounded-full border-[15px] border-[#cce3e3] opacity-50 pointer-events-none"></div>
 
-        <div className="relative z-10 w-full max-w-md rounded-3xl border border-outline-variant/50 bg-surface/80 backdrop-blur-xl p-8 shadow-2xl animate-in fade-in slide-in-from-bottom-8 duration-500">
+        <div className="relative z-10 w-full max-w-sm rounded-xl bg-surface shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-500">
           
-          <div className="text-center mb-8">
-            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-tr from-primary to-primary-container text-on-primary shadow-lg shadow-primary/30">
-              <span className="material-symbols-outlined text-[40px]">lock_person</span>
+          <div className="bg-primary text-on-primary p-4 flex items-center justify-center sm:justify-start">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-2xl">lock_person</span>
+              <h2 className="text-title-lg font-bold">Shift Terkunci</h2>
             </div>
-            <h1 className="text-headline-md font-extrabold text-on-surface tracking-tight">
-              Shift Terkunci
-            </h1>
-            <p className="mt-2 text-body-lg text-on-surface-variant">
+          </div>
+          
+          <div className="p-4 sm:p-md text-center sm:text-left">
+            <p className="mb-6 text-body-sm sm:text-body-md text-on-surface-variant">
               Halo <span className="font-bold text-primary">{kasir?.nama_lengkap}</span>, silakan buka shift Anda untuk memulai transaksi hari ini.
             </p>
-          </div>
 
-          <form onSubmit={handleBukaShift} className="space-y-5">
-            <div className="space-y-1.5">
-              <label className="block text-label-lg font-bold text-on-surface">
-                Modal Awal
-              </label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant font-bold text-title-md">Rp</span>
+            <form onSubmit={handleBukaShift} className="space-y-4 text-left">
+              <div className="space-y-1">
+                <label className="block text-label-md font-bold text-on-surface">
+                  Modal Awal
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant font-bold text-label-md">Rp</span>
+                  <input
+                    type="text"
+                    value={modalAwal}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\./g, "");
+                      if (/^\d*$/.test(val)) {
+                        setModalAwal(val ? parseInt(val).toLocaleString("id-ID") : "");
+                      }
+                    }}
+                    className="h-11 w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest px-3 pl-10 text-body-md text-on-surface outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
+                    placeholder="0"
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-1">
+                <label className="block text-label-md font-bold text-on-surface">
+                  Catatan Shift <span className="font-normal text-on-surface-variant">(Opsional)</span>
+                </label>
                 <input
                   type="text"
-                  value={modalAwal}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\./g, "");
-                    if (/^\d*$/.test(val)) {
-                      setModalAwal(val ? parseInt(val).toLocaleString("id-ID") : "");
-                    }
-                  }}
-                  className="h-14 w-full rounded-2xl border-2 border-outline-variant/50 bg-surface-container-lowest px-4 pl-12 text-title-md text-on-surface outline-none transition-all focus:border-primary focus:ring-4 focus:ring-primary/10"
-                  placeholder="0"
-                  required
+                  value={catatanAwal}
+                  onChange={(e) => setCatatanAwal(e.target.value)}
+                  className="h-11 w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest px-3 text-body-md text-on-surface outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  placeholder="Cth: Shift Pagi, Laci Aman"
                 />
               </div>
-            </div>
-            
-            <div className="space-y-1.5">
-              <label className="block text-label-lg font-bold text-on-surface">
-                Catatan Shift <span className="font-normal text-on-surface-variant">(Opsional)</span>
-              </label>
-              <input
-                type="text"
-                value={catatanAwal}
-                onChange={(e) => setCatatanAwal(e.target.value)}
-                className="h-14 w-full rounded-2xl border-2 border-outline-variant/50 bg-surface-container-lowest px-4 text-body-lg text-on-surface outline-none transition-all focus:border-primary focus:ring-4 focus:ring-primary/10"
-                placeholder="Cth: Shift Pagi, Laci Aman"
-              />
-            </div>
 
-            <button
-              type="submit"
-              disabled={isOpeningShift}
-              className="mt-8 relative overflow-hidden group w-full h-14 flex items-center justify-center gap-2 rounded-2xl bg-primary text-title-sm font-bold text-on-primary transition-all hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/30 disabled:opacity-70 active:scale-95"
-            >
-              <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-in-out"></div>
-              {isOpeningShift ? (
-                <span className="material-symbols-outlined animate-spin relative z-10">refresh</span>
-              ) : (
-                <span className="material-symbols-outlined relative z-10">key</span>
-              )}
-              <span className="relative z-10">{isOpeningShift ? "Membuka Shift..." : "Buka Shift Sekarang"}</span>
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={isOpeningShift}
+                className="mt-6 w-full h-11 flex items-center justify-center gap-2 rounded-lg bg-primary text-label-md font-bold text-on-primary transition-all hover:bg-primary/90 hover:shadow-md disabled:opacity-70 active:scale-95"
+              >
+                {isOpeningShift ? (
+                  <span className="material-symbols-outlined animate-spin text-[20px]">refresh</span>
+                ) : (
+                  <span className="material-symbols-outlined text-[20px]">key</span>
+                )}
+                <span>{isOpeningShift ? "Membuka Shift..." : "Buka Shift Sekarang"}</span>
+              </button>
+            </form>
+          </div>
         </div>
       </main>
     );
@@ -2211,7 +2212,7 @@ export default function KasirPage() {
         isOpen={successModal}
         onClose={handleCloseSuccess}
         onPrint={handlePrintStruk}
-        transaction={lastTx}
+        lastTx={lastTx}
         message={lastTx?.metode === "tunai" ? "Transaksi Tunai Berhasil!" : "Transaksi Non-Tunai Berhasil!"}
         pengaturan={pengaturan}
       />

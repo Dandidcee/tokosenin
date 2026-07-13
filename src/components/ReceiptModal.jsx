@@ -16,8 +16,10 @@ export default function ReceiptModal({
 
   const metodeLabel =
     transaksi.metode === "tunai" ? "Tunai" :
-    transaksi.metode === "qr"   ? (transaksi.midtransPaymentType ? formatPaymentType(transaksi.midtransPaymentType) : "Midtrans")  :
+    transaksi.metode === "midtrans" ? (transaksi.midtransPaymentType ? formatPaymentType(transaksi.midtransPaymentType) : "Midtrans")  :
+    transaksi.metode === "qris_manual" ? "QRIS Manual" :
     transaksi.metode === "transfer" ? `Transfer — ${transaksi.namaBank || ""}` :
+    transaksi.metode === "Tempo" ? "Tempo (Piutang)" :
     transaksi.metode;
   
   // Format payment type dari Midtrans
@@ -145,21 +147,21 @@ export default function ReceiptModal({
                   <span>Pelanggan</span>
                   <span>{transaksi.pelanggan.nama}</span>
                 </div>
-                {transaksi.poin_didapat > 0 && (
+                {transaksi.poinDidapat > 0 && (
                   <div style={{ display: "flex", justifyContent: "space-between", margin: "4px 0" }}>
                     <span>Poin Didapat</span>
-                    <span>+{transaksi.poin_didapat}</span>
+                    <span>+{transaksi.poinDidapat}</span>
                   </div>
                 )}
-                {transaksi.poin_dipakai > 0 && (
+                {transaksi.poinDipakai > 0 && (
                   <div style={{ display: "flex", justifyContent: "space-between", margin: "4px 0" }}>
                     <span>Poin Dipakai</span>
-                    <span>-{transaksi.poin_dipakai}</span>
+                    <span>-{transaksi.poinDipakai}</span>
                   </div>
                 )}
                 <div style={{ display: "flex", justifyContent: "space-between", margin: "4px 0" }}>
                   <span>Sisa Poin</span>
-                  <span>{Number(transaksi.pelanggan.point) + Number(transaksi.poin_didapat || 0) - Number(transaksi.poin_dipakai || 0)}</span>
+                  <span>{Number(transaksi.pelanggan.point) + Number(transaksi.poinDidapat || 0) - Number(transaksi.poinDipakai || 0)}</span>
                 </div>
               </>
             )}
@@ -253,9 +255,9 @@ export default function ReceiptModal({
                 {transaksi.pelanggan && (
                   <>
                     <div className="flex justify-between"><span>Pelanggan</span><span className="font-medium text-[#0b573a]">{transaksi.pelanggan.nama}</span></div>
-                    {transaksi.poin_didapat > 0 && <div className="flex justify-between"><span>Poin Didapat</span><span className="font-medium text-[#0b573a]">+{transaksi.poin_didapat}</span></div>}
-                    {transaksi.poin_dipakai > 0 && <div className="flex justify-between"><span>Poin Dipakai</span><span className="font-medium text-red-600">-{transaksi.poin_dipakai}</span></div>}
-                    <div className="flex justify-between"><span>Total Poin</span><span className="font-bold text-[#0b573a]">{Number(transaksi.pelanggan.point) + Number(transaksi.poin_didapat || 0) - Number(transaksi.poin_dipakai || 0)}</span></div>
+                    {transaksi.poinDidapat > 0 && <div className="flex justify-between"><span>Poin Didapat</span><span className="font-medium text-[#0b573a]">+{transaksi.poinDidapat}</span></div>}
+                    {transaksi.poinDipakai > 0 && <div className="flex justify-between"><span>Poin Dipakai</span><span className="font-medium text-red-600">-{transaksi.poinDipakai}</span></div>}
+                    <div className="flex justify-between"><span>Total Poin</span><span className="font-bold text-[#0b573a]">{Number(transaksi.pelanggan.point) + Number(transaksi.poinDidapat || 0) - Number(transaksi.poinDipakai || 0)}</span></div>
                   </>
                 )}
                 {transaksi.namaCabang && <div className="flex justify-between"><span>Cabang</span><span className="font-medium">{transaksi.namaCabang}</span></div>}

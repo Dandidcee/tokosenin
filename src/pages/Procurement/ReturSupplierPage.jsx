@@ -245,7 +245,7 @@ export default function ReturSupplierPage() {
               <div>
                 <label className="text-xs font-bold text-on-surface-variant mb-1 block">Cabang Pengirim (Opsional)</label>
                 <CustomDropdown
-                  options={[{value: "", label: "Semua Cabang / Pusat"}, ...cabang.map(c => ({ value: c.id, label: c.nama_cabang }))]}
+                  options={[{value: "", label: "Semua Cabang / Pusat"}, ...cabang.map(c => ({ value: c.id, label: c.nama }))]}
                   value={formData.cabang_id}
                   onChange={(val) => setFormData({...formData, cabang_id: val})}
                   placeholder="Semua Cabang / Pusat"

@@ -17,6 +17,16 @@ export function AuthProvider({ children }) {
       }
     }
     setLoading(false);
+
+    // Hapus loader bawaan HTML dengan animasi mulus setelah React siap
+    setTimeout(() => {
+      const loader = document.getElementById('initial-loader');
+      if (loader) {
+        loader.style.opacity = '0';
+        loader.style.visibility = 'hidden';
+        setTimeout(() => loader.remove(), 500);
+      }
+    }, 800); // Beri waktu 800ms agar halaman sempat ter-render rapi
   }, []);
 
   const login = (kasirData) => {

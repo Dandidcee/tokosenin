@@ -88,7 +88,7 @@ export default function SuccessModal({
               <div className="text-center border-b-2 border-dashed border-gray-300 pb-4 mb-4">
                 {pengaturan?.struk_logo && (
                   <div className="flex justify-center mb-3">
-                    <img src={pengaturan.struk_logo} alt="Logo" className="max-h-16 w-auto grayscale" />
+                    <img src={pengaturan.struk_logo} alt="Logo" className="max-h-[64px] w-auto grayscale" />
                   </div>
                 )}
                 <h1 className="text-lg font-bold uppercase tracking-wider">{lastTx.namaToko || "Toko Senin"}</h1>
@@ -194,9 +194,13 @@ export default function SuccessModal({
                       ? "Tunai" 
                       : lastTx.midtransPaymentType 
                         ? formatPaymentType(lastTx.midtransPaymentType)
-                        : lastTx.metode === "qr" 
-                          ? "QRIS" 
-                          : `Transfer - ${lastTx.namaBank}`
+                        : lastTx.metode === "qris_manual" 
+                          ? "QRIS Manual"
+                          : lastTx.metode === "midtrans"
+                            ? "Midtrans"
+                            : lastTx.metode === "Tempo"
+                              ? "Tempo (Piutang)"
+                              : `Transfer - ${lastTx.namaBank || ""}`
                     }
                   </span>
                 </div>
@@ -275,8 +279,8 @@ export default function SuccessModal({
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full animate-in zoom-in-95 duration-300 border border-outline-variant/20">
         <div className="p-8 text-center">
-          <div className="w-24 h-24 bg-primary-container rounded-full flex items-center justify-center mx-auto mb-6 animate-in zoom-in duration-500 shadow-sm border border-primary/20">
-            <span className="material-symbols-outlined text-[64px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
+          <div className="w-24 h-24 bg-primary rounded-full flex items-center justify-center mx-auto mb-6 animate-in zoom-in duration-500 shadow-sm border border-primary/20">
+            <span className="material-symbols-outlined text-[64px] text-white" style={{ fontVariationSettings: "'FILL' 1" }}>
               check_circle
             </span>
           </div>

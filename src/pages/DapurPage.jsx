@@ -93,7 +93,7 @@ export default function DapurPage() {
                     <li key={idx} className="flex gap-3">
                       <span className="font-bold text-primary min-w-[24px]">{item.qty}x</span>
                       <div>
-                        <p className="font-medium text-body-lg text-on-surface leading-tight">{item.name}</p>
+                        <p className="font-medium text-body-lg text-on-surface leading-tight">{item.nama || item.nama_barang || item.name}</p>
                         {item.catatan && (
                           <p className="text-body-sm text-error mt-1 italic flex items-center gap-1">
                             <span className="material-symbols-outlined text-[14px]">edit_note</span> {item.catatan}
@@ -105,7 +105,7 @@ export default function DapurPage() {
                     <li key={idx} className="flex gap-3">
                       <span className="font-bold text-primary min-w-[24px]">{item.qty}x</span>
                       <div>
-                        <p className="font-medium text-body-lg text-on-surface leading-tight">{item.name}</p>
+                        <p className="font-medium text-body-lg text-on-surface leading-tight">{item.nama || item.nama_barang || item.name}</p>
                         {item.catatan && (
                           <p className="text-body-sm text-error mt-1 italic flex items-center gap-1">
                             <span className="material-symbols-outlined text-[14px]">edit_note</span> {item.catatan}

@@ -37,11 +37,35 @@ const METODE_CONFIG = {
     color: "text-on-surface",
     bgColor: "bg-surface-container"
   },
+  midtrans: {
+    label: "Midtrans",
+    icon: "credit_card",
+    color: "text-primary",
+    bgColor: "bg-primary-container/20"
+  },
+  qris_manual: {
+    label: "QRIS",
+    icon: "qr_code_2",
+    color: "text-primary",
+    bgColor: "bg-primary-container/20"
+  },
   qr: {
     label: "Midtrans",
     icon: "credit_card",
     color: "text-primary",
     bgColor: "bg-primary-container/20"
+  },
+  Tempo: {
+    label: "Tempo",
+    icon: "schedule",
+    color: "text-orange-600",
+    bgColor: "bg-orange-100"
+  },
+  pending: {
+    label: "Pending",
+    icon: "hourglass_empty",
+    color: "text-on-surface-variant",
+    bgColor: "bg-surface-container"
   },
   transfer: {
     label: "Transfer",
@@ -147,7 +171,10 @@ export default function RiwayatPage() {
       const matchSearch = !searchDebounced ||
         t.nama_barang?.toLowerCase().includes(searchDebounced.toLowerCase()) ||
         String(t.order_number).includes(searchDebounced);
-      const matchMetode = filterMetode === "semua" || t.metode_pembayaran === filterMetode;
+      const matchMetode = filterMetode === "semua" ||
+        (filterMetode === "qris"
+          ? ["midtrans", "qris_manual", "qr", "qris"].includes(t.metode_pembayaran)
+          : t.metode_pembayaran === filterMetode);
       return matchSearch && matchMetode;
     });
   }, [transaksi, searchDebounced, filterMetode]);
@@ -474,7 +501,7 @@ export default function RiwayatPage() {
             {[
               { id: "semua", label: "Semua", icon: "filter_list" },
               { id: "tunai", label: "Tunai", icon: "payments" },
-              { id: "qr", label: "Midtrans", icon: "credit_card" },
+              { id: "qris", label: "QRIS / Midtrans", icon: "credit_card" },
               { id: "transfer", label: "Transfer", icon: "account_balance" },
             ].map((m) => {
               const active = filterMetode === m.id;
@@ -641,7 +668,7 @@ export default function RiwayatPage() {
                             const config = METODE_CONFIG[t.metode_pembayaran] || METODE_CONFIG.tunai;
 
                             let displayLabel = config.label;
-                            if (t.metode_pembayaran === 'qr' && t.midtrans_payment_type) {
+                            if ((t.metode_pembayaran === 'qr' || t.metode_pembayaran === 'midtrans') && t.midtrans_payment_type) {
                               displayLabel = formatPaymentType(t.midtrans_payment_type);
                             }
 

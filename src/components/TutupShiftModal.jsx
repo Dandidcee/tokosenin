@@ -111,6 +111,17 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
     }
   };
 
+  useEffect(() => {
+    if (isOpen) {
+      setStep(1);
+      setTunaiInput("");
+      setQrisInput("");
+      setMidtransInput("");
+      setCatatan("");
+      Promise.all([loadBankList(), loadShiftData()]);
+    }
+  }, [isOpen, kasir]);
+
   // Format number dengan titik pemisah ribuan
   const formatRupiah = (value) => {
     if (!value) return "";
@@ -352,7 +363,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
             // STEP 1: Input Saldo
             <div className="space-y-md">
               {/* Info Shift */}
-              <div className="bg-secondary-container/20 rounded-lg p-md border-l-4 border-secondary">
+              <div className="bg-secondary-container/20 rounded-lg p-md">
                 <p className="text-label-sm text-on-surface-variant">Durasi Shift</p>
                 <p className="text-body-md text-on-surface font-bold">
                   {shiftData.shiftMulai && new Date(shiftData.shiftMulai).toLocaleString("id-ID", {
@@ -542,7 +553,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
               </div>
 
               {/* Buttons */}
-              <div className="flex gap-sm pt-md border-t border-outline-variant/20">
+              <div className="flex gap-sm pt-md">
                 <button
                   type="button"
                   onClick={onClose}
@@ -565,7 +576,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
             // STEP 2: Konfirmasi
             <div className="space-y-md">
               {/* Warning */}
-              <div className="bg-error-container/20 border-l-4 border-error rounded-r-xl p-md">
+              <div className="bg-error-container/20 rounded-xl p-md">
                 <div className="flex items-start gap-sm">
                   <span className="material-symbols-outlined text-error text-2xl">warning</span>
                   <div>
@@ -661,8 +672,8 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
 
                   {/* Total Selisih */}
                   <div className="flex justify-between items-center p-md bg-primary-container rounded-lg border-2 border-primary">
-                    <p className="text-headline-sm text-on-primary-container font-bold">Total Selisih</p>
-                    <p className={`text-headline-md font-bold ${totalSelisih === 0 ? "text-on-surface" : "text-[#FFC107]"}`}>
+                    <p className="text-headline-sm text-white font-bold">Total Selisih</p>
+                    <p className={`text-headline-md font-bold ${totalSelisih === 0 ? "text-white" : totalSelisih > 0 ? "text-[#FFC107]" : "text-error"}`}>
                       {formatSelisih(totalSelisih)}
                     </p>
                   </div>
@@ -677,7 +688,7 @@ export default function TutupShiftModal({ isOpen, onClose, onSuccess, kasir }) {
               </div>
 
               {/* Buttons */}
-              <div className="flex gap-sm pt-md border-t border-outline-variant/20">
+              <div className="flex gap-sm pt-md">
                 <button
                   type="button"
                   onClick={() => setStep(1)}

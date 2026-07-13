@@ -39,8 +39,8 @@ export default function CustomDropdown({ options = [], value, onChange, placehol
         className={`${className} w-full px-md border flex items-center justify-between transition-all ${
           disabled ? 'bg-surface-container-highest border-outline-variant/50' :
           isOpen
-            ? "border-primary bg-primary-container/10 ring-2 ring-primary/20 cursor-pointer"
-            : "border-outline-variant/30 bg-surface hover:border-primary/50 hover:bg-surface-container cursor-pointer"
+            ? "border-primary bg-surface-container-low ring-2 ring-primary/20 cursor-pointer"
+            : "border-outline-variant/40 bg-surface-container-low hover:border-primary/50 hover:bg-surface-container cursor-pointer"
         }`}
       >
         <span className={`text-body-md ${selectedOption ? "text-on-surface" : "text-on-surface-variant opacity-70"} truncate pr-2`}>
@@ -86,13 +86,14 @@ export default function CustomDropdown({ options = [], value, onChange, placehol
                       onChange(opt.value);
                       setIsOpen(false);
                     }}
-                    className={`flex items-center justify-between px-sm py-sm rounded-lg cursor-pointer transition-colors ${
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md cursor-pointer transition-colors ${
                       active
-                        ? "bg-primary text-on-primary font-bold"
-                        : "hover:bg-primary/10 text-on-surface"
+                        ? "bg-primary-container/20 text-primary font-semibold"
+                        : "hover:bg-surface-container text-on-surface"
                     }`}
                   >
                     <span className="text-body-md truncate">{opt.label}</span>
+                    {active && <span className="material-symbols-outlined text-[18px] text-primary shrink-0">check</span>}
                   </div>
                 );
               })

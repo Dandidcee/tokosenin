@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import api from "../lib/axios";
 import TutupShiftModal from "./TutupShiftModal";
 import AlertModal from "./AlertModal";
 
@@ -37,17 +38,39 @@ export default function BottomNav() {
     }
   }, [kasir, isAdmin]);
 
-  const handleMulaiShift = () => {
-    const now = new Date().toISOString();
-    localStorage.setItem(`shift_mulai_${kasir?.id}`, now);
-    setShiftAktif(true);
-    setMulaiShiftOpen(false);
-    setAlertModal({
-      isOpen: true,
-      title: "Shift Dimulai",
-      message: "Shift dimulai! Selamat bekerja.",
-      type: "success"
-    });
+  const handleMulaiShift = async () => {
+    try {
+      const now = new Date().toISOString();
+      const payload = {
+        kasir_id: kasir.id,
+        nama_kasir: kasir.nama_lengkap,
+        cabang_id: kasir.cabang_id || null,
+        nama_cabang: kasir.cabang?.nama || null,
+        shift_mulai: now
+      };
+
+      const res = await api.post("/shift", payload);
+
+      localStorage.setItem(`shift_mulai_${kasir?.id}`, now);
+      localStorage.setItem(`shift_id_${kasir?.id}`, res.data.id);
+
+      setShiftAktif(true);
+      setMulaiShiftOpen(false);
+      setAlertModal({
+        isOpen: true,
+        title: "Shift Dimulai",
+        message: "Shift dimulai! Selamat bekerja.",
+        type: "success"
+      });
+    } catch (err) {
+      console.error(err);
+      setAlertModal({
+        isOpen: true,
+        title: "Gagal Memulai Shift",
+        message: "Terjadi kesalahan saat memulai shift.",
+        type: "error"
+      });
+    }
   };
 
   const handleTutupShiftSuccess = () => {

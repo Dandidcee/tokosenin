@@ -201,7 +201,7 @@ export default function CampaignCrmPage() {
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-label-md font-medium text-on-surface mb-1">Nama Campaign</label>
-                <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full h-12 px-4 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface" placeholder="Misal: Promo Akhir Tahun" />
+                <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full h-12 px-4 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-body-md focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all" placeholder="Misal: Promo Akhir Tahun" />
               </div>
               
               <div>
@@ -210,10 +210,10 @@ export default function CampaignCrmPage() {
                   value={formData.segment_id} 
                   onChange={val => setFormData({...formData, segment_id: val})}
                   searchable={false}
-                  placeholder="-- Semua Pelanggan (Tanpa Segmen) --"
-                  className="h-12 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface"
+                  placeholder="Semua Pelanggan (Tanpa Segmen)"
+                  className="h-12 rounded-lg"
                   options={[
-                    { label: "-- Semua Pelanggan (Tanpa Segmen) --", value: "" },
+                    { label: "Semua Pelanggan (Tanpa Segmen)", value: "" },
                     ...segments.map(s => ({ label: `${s.name} (${s.member_count} member)`, value: s.id }))
                   ]}
                 />
@@ -226,7 +226,7 @@ export default function CampaignCrmPage() {
                     value={formData.type} 
                     onChange={val => setFormData({...formData, type: val})}
                     searchable={false}
-                    className="h-12 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface"
+                    className="h-12 rounded-lg"
                     options={[
                       { label: "Promo Broadcast", value: "promo_broadcast" },
                       { label: "Share Invoice", value: "invoice_share" }
@@ -239,7 +239,7 @@ export default function CampaignCrmPage() {
                     value={formData.channel} 
                     onChange={val => setFormData({...formData, channel: val})}
                     searchable={false}
-                    className="h-12 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface"
+                    className="h-12 rounded-lg"
                     options={[
                       { label: "WhatsApp Link", value: "whatsapp_link" }
                     ]}
@@ -248,7 +248,7 @@ export default function CampaignCrmPage() {
               </div>
               <div>
                 <label className="block text-label-md font-medium text-on-surface mb-1">Pesan (Template)</label>
-                <textarea required value={formData.message_template} onChange={e => setFormData({...formData, message_template: e.target.value})} className="w-full p-4 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface h-32 resize-none" placeholder="Halo {nama_pelanggan}, kami ada promo khusus..." />
+                <textarea required value={formData.message_template} onChange={e => setFormData({...formData, message_template: e.target.value})} className="w-full p-4 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-body-md focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all h-32 resize-none" placeholder="Halo {nama_pelanggan}, kami ada promo khusus..." />
                 <p className="text-xs text-on-surface-variant mt-1">Gunakan {`{nama_pelanggan}`} untuk menyebut nama otomatis.</p>
               </div>
               <div className="pt-4 flex gap-3">

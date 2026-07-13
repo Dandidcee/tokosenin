@@ -75,16 +75,13 @@ export default function RegisterPage({ onBackToLogin }) {
   const TIER_LABEL = { basic: "Basic", standard: "Standard", pro: "Pro", vip: "VIP" };
 
   return (
-    <div className="min-h-screen flex bg-surface">
+    <div className="h-screen flex bg-surface overflow-hidden">
       {/* Bagian Kiri: Form Register */}
-      <div className="w-full md:w-[55%] lg:w-[50%] flex flex-col justify-center items-center p-6 sm:p-12 bg-surface-container-lowest relative z-10 animate-in fade-in slide-in-from-left-8 duration-700 border-r border-outline-variant/10 overflow-y-auto">
+      <div className="w-full md:w-[55%] lg:w-[50%] flex flex-col items-center p-6 sm:p-12 bg-surface-container-lowest relative z-10 animate-in fade-in slide-in-from-left-8 duration-700 border-r border-outline-variant/10 overflow-y-auto">
         <div className="w-full max-w-sm py-8">
-          {/* Header Brand */}
-          <div className="flex items-center gap-3 mb-8">
-            <div className="w-12 h-12 bg-primary text-on-primary rounded-xl flex items-center justify-center">
-              <span className="material-symbols-outlined text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>storefront</span>
-            </div>
-            <h1 className="text-headline-lg font-bold text-primary tracking-tight">Toko Senin</h1>
+          {/* Brand */}
+          <div className="flex items-center mb-10">
+            <img src="/logos/logo-tulisan.png" alt="Toko Senin" className="h-28 object-contain" style={{ mixBlendMode: 'multiply' }} />
           </div>
 
           {/* Judul */}
@@ -166,7 +163,8 @@ export default function RegisterPage({ onBackToLogin }) {
                       <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">mail</span>
                       <input
                         type="email" required value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => { e.target.setCustomValidity(""); setEmail(e.target.value); }}
+                        onInvalid={(e) => e.target.setCustomValidity("Email wajib diisi")}
                         className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                         placeholder="email@toko.com"
                       />
@@ -179,7 +177,8 @@ export default function RegisterPage({ onBackToLogin }) {
                       <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">lock</span>
                       <input
                         type="password" required minLength={6} value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => { e.target.setCustomValidity(""); setPassword(e.target.value); }}
+                        onInvalid={(e) => e.target.setCustomValidity("Password wajib diisi (minimal 6 karakter)")}
                         className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                         placeholder="Minimal 6 karakter"
                       />
@@ -192,7 +191,8 @@ export default function RegisterPage({ onBackToLogin }) {
                       <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">lock_clock</span>
                       <input
                         type="password" required value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        onChange={(e) => { e.target.setCustomValidity(""); setConfirmPassword(e.target.value); }}
+                        onInvalid={(e) => e.target.setCustomValidity("Konfirmasi Password wajib diisi")}
                         className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                         placeholder="Ulangi password"
                       />
@@ -217,7 +217,8 @@ export default function RegisterPage({ onBackToLogin }) {
                       <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">store</span>
                       <input
                         type="text" required value={namaToko}
-                        onChange={(e) => setNamaToko(e.target.value)}
+                        onChange={(e) => { e.target.setCustomValidity(""); setNamaToko(e.target.value); }}
+                        onInvalid={(e) => e.target.setCustomValidity("Nama Toko wajib diisi")}
                         className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                         placeholder="Nama toko Anda"
                       />
@@ -231,7 +232,8 @@ export default function RegisterPage({ onBackToLogin }) {
                         <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">key</span>
                         <input
                           type="text" required value={licenseKey}
-                          onChange={(e) => { setLicenseKey(e.target.value); setLicensePreview(null); }}
+                          onChange={(e) => { e.target.setCustomValidity(""); setLicenseKey(e.target.value); setLicensePreview(null); }}
+                          onInvalid={(e) => e.target.setCustomValidity("License Key wajib diisi")}
                           className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors font-mono text-sm"
                           placeholder="XXXX-XXXX-XXXX-XXXX"
                         />

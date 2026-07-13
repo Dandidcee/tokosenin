@@ -200,11 +200,19 @@ export default function LaporanPage() {
   const rataRata = totalTx ? totalPendapatan / totalTx : 0;
 
   const byMetode = useMemo(() => {
-    return ["tunai", "qr", "transfer"].map((m) => ({
-      label: { tunai: "Tunai", qr: "Midtrans", transfer: "Transfer" }[m],
-      value: transaksi.filter(t => t.metode_pembayaran === m).reduce((a, t) => a + Number(t.total_harga || 0), 0),
-      count: transaksi.filter(t => t.metode_pembayaran === m).length,
-    }));
+    const groups = [
+      { label: "Tunai", match: (m) => m === "tunai" },
+      { label: "QRIS / Midtrans", match: (m) => m === "midtrans" || m === "qris_manual" || m === "qr" || m === "qris" },
+      { label: "Transfer", match: (m) => m === "transfer" },
+    ];
+    return groups.map((g) => {
+      const matched = transaksi.filter((t) => g.match(t.metode_pembayaran));
+      return {
+        label: g.label,
+        value: matched.reduce((a, t) => a + Number(t.total_harga || 0), 0),
+        count: matched.length,
+      };
+    });
   }, [transaksi]);
 
   const hariCount = rentang === "custom"
@@ -314,7 +322,10 @@ export default function LaporanPage() {
           barang,
           qty,
           rupiah(t.total_harga || 0),
-          t.metode_pembayaran === "tunai" ? "Tunai" : t.metode_pembayaran === "qr" ? "Midtrans" : "Transfer",
+          t.metode_pembayaran === "tunai" ? "Tunai"
+            : (t.metode_pembayaran === "midtrans" || t.metode_pembayaran === "qris_manual" || t.metode_pembayaran === "qr") ? "QRIS/Midtrans"
+            : t.metode_pembayaran === "transfer" ? "Transfer"
+            : (t.metode_pembayaran || "-"),
           t.nama_kasir || "-",
           t.nama_cabang || "-"
         ];

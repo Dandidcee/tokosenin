@@ -75,23 +75,6 @@ export default function ManajemenPelangganPage() {
     }
   }, [selectedKecamatan]);
 
-  // Append to alamat whenever region selections change
-  useEffect(() => {
-    // Only update if there are selections, otherwise leave formData.alamat intact
-    if (selectedProvinsi || selectedKota || selectedKecamatan || selectedKelurahan) {
-      const p = provinces.find(x => x.id === selectedProvinsi)?.name || "";
-      const k = regencies.find(x => x.id === selectedKota)?.name || "";
-      const c = districts.find(x => x.id === selectedKecamatan)?.name || "";
-      const v = villages.find(x => x.id === selectedKelurahan)?.name || "";
-      
-      const parts = [v, c, k, p].filter(Boolean);
-      const detailBase = formData.alamat.split('\n')[0] || ""; // Keep the first line/detail if any
-      
-      // If we just want to help users type, we could append it to the textbox, but that might overwrite their text.
-      // A better way is to let the user combine them manually, or we just auto-format when selected.
-    }
-  }, [selectedProvinsi, selectedKota, selectedKecamatan, selectedKelurahan]);
-
   const loadData = async () => {
     try {
       const data = await fetchPelangganList();

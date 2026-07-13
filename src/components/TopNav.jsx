@@ -126,28 +126,14 @@ export default function TopNav({ onMenuToggle, onDesktopMenuToggle, isCollapsed 
 
         {/* DESKTOP: Brand Area (matches SideNav width) */}
         <div className={`hidden lg:flex items-center h-full transition-all duration-300 overflow-hidden ${isCollapsed ? 'w-[80px] justify-center' : 'w-[280px] px-6 gap-3'}`}>
-          <span
-            className="material-symbols-outlined text-primary text-3xl shrink-0"
-            style={{ fontVariationSettings: "'FILL' 1" }}
-          >
-            storefront
-          </span>
-          <span className={`text-headline-md font-bold text-primary whitespace-nowrap transition-opacity duration-300 ${isCollapsed ? 'opacity-0 w-0' : 'opacity-100 w-auto'}`}>
-            Toko Senin
-          </span>
+          <div className={`transition-opacity duration-300 flex items-center ${isCollapsed ? 'opacity-0 w-0' : 'opacity-100 w-auto'}`}>
+            <img src="/logos/logo-tulisan.png" alt="Toko Senin" className="h-[96px] object-contain" style={{ mixBlendMode: 'multiply' }} />
+          </div>
         </div>
 
         {/* MOBILE/TABLET: Logo + Toko Senin di kiri */}
         <div className="flex lg:hidden items-center gap-2 px-4">
-          <span
-            className="material-symbols-outlined text-primary text-2xl shrink-0"
-            style={{ fontVariationSettings: "'FILL' 1" }}
-          >
-            storefront
-          </span>
-          <span className="text-title-lg font-bold text-primary whitespace-nowrap">
-            Toko Senin
-          </span>
+          <img src="/logos/logo-tulisan.png" alt="Toko Senin" className="h-[80px] object-contain" style={{ mixBlendMode: 'multiply' }} />
         </div>
 
         {/* DESKTOP ONLY: Hamburger + Divider + Breadcrumb */}

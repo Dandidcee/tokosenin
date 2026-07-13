@@ -10,6 +10,10 @@
   --vh: 1vh;
 }
 
+html {
+  font-size: 14.5px;
+}
+
 body {
   font-family: 'Plus Jakarta Sans', sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -129,6 +133,10 @@ input[type=number] { -moz-appearance: textfield; }
 
 /* Print Styles */
 @media print {
+  @page {
+    size: 58mm 297mm; /* Paksa ukuran kertas ke lebar Thermal 58mm */
+    margin: 0;
+  }
   body * {
     visibility: hidden;
   }

@@ -323,7 +323,12 @@ export default function PengaturanPage() {
             onChange={(e) => setPembayaranTunaiAktif(e.target.checked)}
           />
           <ToggleSwitch
-            label="Midtrans"
+            label={
+              <span className="flex items-center gap-2">
+                Midtrans
+                <span className="bg-primary text-on-primary text-[10px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-bold leading-none">Beta</span>
+              </span>
+            }
             description="Integrasi Midtrans QRIS/VA otomatis."
             checked={pembayaranMidtransAktif}
             onChange={(e) => setPembayaranMidtransAktif(e.target.checked)}

@@ -297,7 +297,7 @@ export default function AdvancedInsightsPage() {
                 <span className="text-sm font-bold opacity-90">Stok Perhatian</span>
               </div>
               <p className="text-display-sm font-bold">{data.stock_coverage?.filter(s => s.status === 'critical' || s.status === 'no_movement').length || 0}</p>
-              <p className="text-label-sm opacity-80 mt-1">{rentang === 'custom' ? 'Custom' : rentang} hari analisa</p>
+              <p className="text-label-sm opacity-80 mt-1">{Math.max(1, Math.round((new Date(customTo) - new Date(customFrom)) / 86400000) + 1)} hari analisa</p>
             </div>
           </div>
 

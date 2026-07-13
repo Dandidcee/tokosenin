@@ -33,6 +33,11 @@ export default function MutasiStokPage() {
     loadData();
   }, [filterCabang, kasir]);
 
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterProduct]);
+
   const loadCabang = async () => {
     if (isAdmin) {
       try {
@@ -119,8 +124,6 @@ export default function MutasiStokPage() {
             value={filterProduct}
             onChange={(val) => {
               setFilterProduct(val);
-              // Wait for state to update before reloading
-              setTimeout(loadData, 100);
             }}
           />
         </div>

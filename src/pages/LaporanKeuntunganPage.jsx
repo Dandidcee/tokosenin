@@ -157,9 +157,10 @@ export default function LaporanKeuntunganPage() {
     async function loadProduk() {
       try {
         const { data } = await api.get('/products?limit=10000');
-        if (data && data.data) {
+        const list = Array.isArray(data) ? data : (data?.data || []);
+        if (list.length > 0) {
           const map = {};
-          data.data.forEach(p => {
+          list.forEach(p => {
             map[p.nama_barang] = { harga: p.harga, modal: p.modal || 0 };
           });
           setProdukMap(map);

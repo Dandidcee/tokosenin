@@ -16,6 +16,21 @@ const getHeaders = () => {
   return headers;
 };
 
+// Gabungkan query params (config.params) ke dalam URL.
+// Wrapper sebelumnya mengabaikan config.params sehingga filter via params tidak terkirim.
+const buildUrl = (url, params) => {
+  if (!params || typeof params !== 'object') return url;
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      qs.append(key, value);
+    }
+  });
+  const str = qs.toString();
+  if (!str) return url;
+  return url + (url.includes('?') ? '&' : '?') + str;
+};
+
 const handleResponse = async (response, requestData) => {
   if (response.status === 401) {
     if (requestData && !requestData.isRetry && requestData.url !== '/auth/refresh') {
@@ -78,37 +93,41 @@ const handleResponse = async (response, requestData) => {
 const api = {
   get: async (url, config = {}) => {
     const headers = { ...getHeaders(), ...(config.headers || {}) };
-    const response = await fetch(`${baseURL}${url}`, {
+    const fullUrl = buildUrl(url, config.params);
+    const response = await fetch(`${baseURL}${fullUrl}`, {
       method: 'GET',
       headers,
     });
-    return handleResponse(response, { url, method: 'GET', config });
+    return handleResponse(response, { url: fullUrl, method: 'GET', config });
   },
   post: async (url, body, config = {}) => {
     const headers = { ...getHeaders(), ...(config.headers || {}) };
-    const response = await fetch(`${baseURL}${url}`, {
+    const fullUrl = buildUrl(url, config.params);
+    const response = await fetch(`${baseURL}${fullUrl}`, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
     });
-    return handleResponse(response, { url, method: 'POST', body, config });
+    return handleResponse(response, { url: fullUrl, method: 'POST', body, config });
   },
   put: async (url, body, config = {}) => {
     const headers = { ...getHeaders(), ...(config.headers || {}) };
-    const response = await fetch(`${baseURL}${url}`, {
+    const fullUrl = buildUrl(url, config.params);
+    const response = await fetch(`${baseURL}${fullUrl}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(body),
     });
-    return handleResponse(response, { url, method: 'PUT', body, config });
+    return handleResponse(response, { url: fullUrl, method: 'PUT', body, config });
   },
   delete: async (url, config = {}) => {
     const headers = { ...getHeaders(), ...(config.headers || {}) };
-    const response = await fetch(`${baseURL}${url}`, {
+    const fullUrl = buildUrl(url, config.params);
+    const response = await fetch(`${baseURL}${fullUrl}`, {
       method: 'DELETE',
       headers,
     });
-    return handleResponse(response, { url, method: 'DELETE', config });
+    return handleResponse(response, { url: fullUrl, method: 'DELETE', config });
   }
 };
 

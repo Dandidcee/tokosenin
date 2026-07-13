@@ -80,9 +80,11 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
   const isAdmin = kasir?.role === "admin";
   const [tutupShiftOpen, setTutupShiftOpen] = useState(false);
   const [mulaiShiftOpen, setMulaiShiftOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [shiftAktif, setShiftAktif] = useState(false);
   const [modeCabangAktif, setModeCabangAktif] = useState(true);
   const [modeMemberAktif, setModeMemberAktif] = useState(false);
+  const [appMode, setAppMode] = useState("retail");
   const [restoUnlocked, setRestoUnlocked] = useState(false);
   const [licenseTier, setLicenseTier] = useState("basic");
   const isDapur = kasir?.role === "dapur";
@@ -98,6 +100,7 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
     fetchPengaturan().then(res => {
       setModeCabangAktif(res?.mode_cabang_aktif ?? true);
       setModeMemberAktif(res?.mode_member_aktif ?? false);
+      setAppMode(res?.app_mode || "retail");
       setRestoUnlocked(res?.limits?.resto_unlocked ?? false);
       setLicenseTier(res?.license_tier ?? "basic");
     }).catch(() => {});
@@ -195,7 +198,9 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
               
               // Dapur menus logic
               if (item.dapurOnly) {
-                if (!restoUnlocked) {
+                if (appMode !== "resto") {
+                  isHidden = true;
+                } else if (!restoUnlocked) {
                   isLocked = true;
                   requiredTier = 'Pro';
                 }
@@ -333,7 +338,7 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
           </div>
           
           <button 
-            onClick={logout}
+            onClick={() => setLogoutModalOpen(true)}
             className={`w-full flex items-center gap-xs py-sm rounded-lg text-label-md text-error bg-error-container/20 hover:bg-error-container/40 border-2 border-transparent hover:border-error/30 transition-all duration-200 ${isCollapsed ? 'lg:justify-center lg:px-0' : 'px-md'}`}
             title={isCollapsed ? "Keluar Akun" : undefined}
           >
@@ -410,6 +415,54 @@ export default function SideNav({ isOpen, onClose, isCollapsed }) {
                 >
                   <span className="material-symbols-outlined text-lg sm:text-xl">check_circle</span>
                   Mulai Shift
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Keluar Akun (Logout) - Di luar sidebar agar full-screen */}
+      {logoutModalOpen && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-surface w-full max-w-sm rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="bg-primary text-on-primary p-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-2xl">logout</span>
+                <h2 className="text-title-lg font-bold">Keluar Akun</h2>
+              </div>
+              <button
+                onClick={() => setLogoutModalOpen(false)}
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-on-primary/10 transition-colors"
+              >
+                <span className="material-symbols-outlined text-xl">close</span>
+              </button>
+            </div>
+            <div className="p-4 sm:p-md text-center">
+              <div className="w-16 h-16 bg-primary text-on-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="material-symbols-outlined" style={{ fontSize: "32px" }}>exit_to_app</span>
+              </div>
+              <p className="text-title-md text-on-surface font-bold mb-2">
+                Yakin ingin keluar?
+              </p>
+              <p className="text-body-sm text-on-surface-variant mb-6">
+                Sesi login Anda akan diakhiri. Pastikan semua transaksi dan shift sudah ditutup dengan benar.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setLogoutModalOpen(false)}
+                  className="flex-1 h-11 border-2 border-outline-variant text-on-surface rounded-lg text-label-md font-bold hover:bg-surface-container transition-all active:scale-95"
+                >
+                  Batal
+                </button>
+                <button
+                  onClick={() => {
+                    setLogoutModalOpen(false);
+                    logout();
+                  }}
+                  className="flex-1 h-11 bg-primary text-on-primary rounded-lg text-label-md font-bold flex items-center justify-center gap-1 shadow-sm hover:shadow-md transition-all active:scale-95"
+                >
+                  Keluar
                 </button>
               </div>
             </div>

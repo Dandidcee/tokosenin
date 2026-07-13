@@ -37,6 +37,12 @@ function LoginPanel({ login, onShowForgot }) {
     setError(null);
     try {
       const response = await api.post("/auth/login", { username, password });
+      // Backend dapat meminta 2FA pada respons sukses (2xx) — cek di sini, bukan di catch
+      if (response.data?.require_2fa) {
+        setTempToken(response.data.temp_token);
+        setView("2fa");
+        return;
+      }
       const { user, token, refresh_token } = response.data;
       login({ ...user, token, refresh_token, session: { access_token: token } });
     } catch (err) {
@@ -46,7 +52,7 @@ function LoginPanel({ login, onShowForgot }) {
         setResetUsername(username);
         setOldPassword(password);
         setView("reset");
-      } else if (status === 200 && data?.require_2fa) {
+      } else if (data?.require_2fa) {
         setTempToken(data.temp_token);
         setView("2fa");
       } else {
@@ -100,11 +106,8 @@ function LoginPanel({ login, onShowForgot }) {
   return (
     <div className="w-full max-w-sm">
       {/* Brand */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-12 h-12 bg-primary text-on-primary rounded-xl flex items-center justify-center">
-          <span className="material-symbols-outlined text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>storefront</span>
-        </div>
-        <h1 className="text-headline-lg font-bold text-primary tracking-tight">Toko Senin</h1>
+      <div className="flex items-center mb-6">
+        <img src="/logos/logo-tulisan.png" alt="Toko Senin" className="h-20 md:h-24 object-contain" style={{ mixBlendMode: 'multiply' }} />
       </div>
 
       <div className="mb-7">
@@ -135,7 +138,8 @@ function LoginPanel({ login, onShowForgot }) {
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">person</span>
               <input
                 type="text" required value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => { e.target.setCustomValidity(""); setUsername(e.target.value); }}
+                onInvalid={(e) => e.target.setCustomValidity("Username wajib diisi")}
                 className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                 placeholder="Masukkan username"
               />
@@ -147,7 +151,8 @@ function LoginPanel({ login, onShowForgot }) {
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">lock</span>
               <input
                 type="password" required value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => { e.target.setCustomValidity(""); setPassword(e.target.value); }}
+                onInvalid={(e) => e.target.setCustomValidity("Password wajib diisi")}
                 className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                 placeholder="Masukkan password"
               />
@@ -190,7 +195,8 @@ function LoginPanel({ login, onShowForgot }) {
             <input
               type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6}
               required value={twoFaCode}
-              onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, ""))}
+              onChange={(e) => { e.target.setCustomValidity(""); setTwoFaCode(e.target.value.replace(/\D/g, "")); }}
+              onInvalid={(e) => e.target.setCustomValidity("Kode Autentikasi wajib diisi")}
               className="w-full h-16 text-center text-display-sm tracking-[0.5em] rounded-xl border border-outline-variant/30 bg-surface-container-low focus:outline-none focus:border-primary text-on-surface transition-colors font-mono"
               placeholder="000000" autoFocus
             />
@@ -232,7 +238,8 @@ function LoginPanel({ login, onShowForgot }) {
             <div className="relative group">
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">lock_open</span>
               <input type="password" required value={oldPassword}
-                onChange={(e) => setOldPassword(e.target.value)}
+                onChange={(e) => { e.target.setCustomValidity(""); setOldPassword(e.target.value); }}
+                onInvalid={(e) => e.target.setCustomValidity("Password Lama wajib diisi")}
                 className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                 placeholder="Password lama Anda" />
             </div>
@@ -242,7 +249,8 @@ function LoginPanel({ login, onShowForgot }) {
             <div className="relative group">
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">lock</span>
               <input type="password" required minLength={6} value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => { e.target.setCustomValidity(""); setNewPassword(e.target.value); }}
+                onInvalid={(e) => e.target.setCustomValidity("Password Baru wajib diisi")}
                 className="w-full h-12 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                 placeholder="Minimal 6 karakter" />
             </div>
@@ -339,11 +347,8 @@ function RegisterPanel({ onSuccess }) {
   return (
     <div className="w-full max-w-sm">
       {/* Brand */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-12 h-12 bg-primary text-on-primary rounded-xl flex items-center justify-center">
-          <span className="material-symbols-outlined text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>storefront</span>
-        </div>
-        <h1 className="text-headline-lg font-bold text-primary tracking-tight">Toko Senin</h1>
+      <div className="flex items-center mb-8">
+        <img src="/logos/logo-tulisan.png" alt="Toko Senin" className="h-28 object-contain" style={{ mixBlendMode: 'multiply' }} />
       </div>
 
       <div className="mb-6">
@@ -386,7 +391,8 @@ function RegisterPanel({ onSuccess }) {
                 <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">{icon}</span>
                 <input
                   type={type} required value={val}
-                  onChange={(e) => set(e.target.value)}
+                  onChange={(e) => { e.target.setCustomValidity(""); set(e.target.value); }}
+                  onInvalid={(e) => e.target.setCustomValidity(`${label} wajib diisi`)}
                   className="w-full h-11 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                   placeholder={placeholder}
                 />
@@ -406,7 +412,9 @@ function RegisterPanel({ onSuccess }) {
             <label className="text-label-md font-semibold text-on-surface-variant">Nama Toko</label>
             <div className="relative group">
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">store</span>
-              <input type="text" required value={namaToko} onChange={(e) => setNamaToko(e.target.value)}
+              <input type="text" required value={namaToko} 
+                onChange={(e) => { e.target.setCustomValidity(""); setNamaToko(e.target.value); }}
+                onInvalid={(e) => e.target.setCustomValidity("Nama Toko wajib diisi")}
                 className="w-full h-11 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors"
                 placeholder="Nama toko Anda" />
             </div>
@@ -417,7 +425,8 @@ function RegisterPanel({ onSuccess }) {
               <div className="relative group flex-1">
                 <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary transition-colors">key</span>
                 <input type="text" required value={licenseKey}
-                  onChange={(e) => { setLicenseKey(e.target.value); setLicensePreview(null); }}
+                  onChange={(e) => { e.target.setCustomValidity(""); setLicenseKey(e.target.value); setLicensePreview(null); }}
+                  onInvalid={(e) => e.target.setCustomValidity("License Key wajib diisi")}
                   className="w-full h-11 pl-11 pr-4 rounded-xl border border-outline-variant/30 bg-surface-container-low text-body-md focus:outline-none focus:border-primary text-on-surface transition-colors font-mono text-sm"
                   placeholder="XXXX-XXXX-XXXX-XXXX" />
               </div>
@@ -431,7 +440,7 @@ function RegisterPanel({ onSuccess }) {
           {licensePreview && (
             <div className="p-4 bg-primary-container/40 rounded-xl border border-primary/20 space-y-2 animate-in fade-in duration-200">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-primary">verified</span>
+                <span className="material-symbols-outlined text-[18px] text-[#00d060]">verified</span>
                 <span className="text-label-md font-bold text-primary">License Valid</span>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -557,18 +566,6 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
-  const [isLg, setIsLg] = useState(() => window.innerWidth >= 1024);
-
-  useEffect(() => {
-    const handler = () => setIsLg(window.innerWidth >= 1024);
-    window.addEventListener("resize", handler);
-    return () => window.removeEventListener("resize", handler);
-  }, []);
-
-  // Proporsi responsif: tablet 50/50, desktop 42/58
-  const formWidth = isLg ? "42%" : "50%";
-  const greenWidth = isLg ? "58%" : "50%";
-  const greenLeft = isRegister ? "0%" : (isLg ? "42%" : "50%");
 
   return (
     <div className="min-h-screen bg-surface">
@@ -603,61 +600,53 @@ export default function LoginPage() {
       </div>
 
       {/* ══════════════════════════════════
-          DESKTOP LAYOUT: sliding panel animation
+          DESKTOP LAYOUT: Image on Left, Form Card on Right
       ══════════════════════════════════ */}
-      <div className="hidden md:block relative h-screen overflow-hidden">
+      <div className="hidden md:flex min-h-screen bg-[#eaf4f4] relative overflow-hidden items-center justify-center p-4 md:p-8 z-50">
+        
+        {/* Background Decorative Circles */}
+        <div className="absolute -top-[20%] -right-[10%] w-[60vw] h-[60vw] rounded-full border-[25px] border-[#cce3e3] opacity-70 pointer-events-none"></div>
+        <div className="absolute -bottom-[20%] right-[15%] w-[40vw] h-[40vw] rounded-full border-[20px] border-[#cce3e3] opacity-60 pointer-events-none"></div>
+        <div className="absolute top-[10%] -left-[10%] w-[30vw] h-[30vw] rounded-full border-[15px] border-[#cce3e3] opacity-50 pointer-events-none"></div>
 
-        {/* FORM KIRI (Login) */}
-        <div
-          className="absolute top-0 left-0 h-full bg-surface-container-lowest flex items-center justify-center p-10 border-r border-outline-variant/10"
-          style={{
-            width: formWidth,
-            opacity: isRegister ? 0 : 1,
-            pointerEvents: isRegister ? "none" : "auto",
-            transition: "opacity 0.35s ease",
-            zIndex: isRegister ? 0 : 1,
-          }}
-        >
-          <LoginPanel login={login} onShowForgot={() => setShowForgot(true)} />
-        </div>
-
-        {/* FORM KANAN (Register) */}
-        <div
-          className="absolute top-0 right-0 h-full bg-surface-container-lowest flex items-center justify-center p-10 border-l border-outline-variant/10 overflow-y-auto"
-          style={{
-            width: formWidth,
-            opacity: isRegister ? 1 : 0,
-            pointerEvents: isRegister ? "auto" : "none",
-            transition: "opacity 0.35s ease 0.35s",
-            zIndex: isRegister ? 1 : 0,
-          }}
-        >
-          <div className="w-full max-w-sm py-8">
-            <RegisterPanel onSuccess={() => setIsRegister(false)} />
+        <div className="w-full max-w-[1000px] bg-surface-container-lowest rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] flex flex-row relative z-20 overflow-hidden min-h-[600px] animate-in fade-in zoom-in-95 duration-700">
+          
+          {/* Left Half (Illustration) */}
+          <div className="hidden md:flex md:w-1/2 bg-[#f4fbfa] relative items-center justify-center p-12 lg:p-16">
+            <img 
+              src="/login_illustration.svg" 
+              alt="POS Illustration" 
+              className="w-full h-full object-contain animate-in fade-in duration-1000 delay-300"
+            />
           </div>
-        </div>
 
-        {/* PANEL HIJAU GESER */}
-        <div
-          className="absolute top-0 h-full"
-          style={{
-            width: greenWidth,
-            left: greenLeft,
-            transition: "left 0.65s cubic-bezier(0.77, 0, 0.18, 1), width 0.65s cubic-bezier(0.77, 0, 0.18, 1)",
-            zIndex: 2,
-          }}
-        >
-          <BrandingPanel isRegister={isRegister} />
-
-          {/* Tombol switch */}
-          <div className="absolute bottom-0 left-0 w-full z-20 pb-14 flex justify-center">
-            <button
-              onClick={() => setIsRegister(!isRegister)}
-              className="px-7 h-11 rounded-full border-2 border-white/40 text-on-primary text-label-md font-bold hover:bg-white/10 transition-colors"
-            >
-              {!isRegister ? "Belum punya toko? Daftar" : "Sudah punya akun? Masuk"}
-            </button>
+          {/* Right Half (Form) */}
+          <div className="w-full md:w-1/2 p-6 md:p-10 flex flex-col items-center bg-surface-container-lowest h-full overflow-y-auto hidden-scrollbar">
+            <div className={`w-full max-w-sm ${!isRegister ? "my-auto" : ""}`}>
+            {!isRegister ? (
+              <>
+                <LoginPanel login={login} onShowForgot={() => setShowForgot(true)} />
+                <div className="mt-8 text-center border-t border-outline-variant/20 pt-6">
+                  <p className="text-label-sm text-on-surface-variant">
+                    Belum punya toko?{" "}
+                    <button onClick={() => setIsRegister(true)} className="text-primary font-bold hover:underline transition-all">Daftar sekarang</button>
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <RegisterPanel onSuccess={() => setIsRegister(false)} />
+                <div className="mt-8 text-center border-t border-outline-variant/20 pt-6">
+                  <p className="text-label-sm text-on-surface-variant">
+                    Sudah punya akun?{" "}
+                    <button onClick={() => setIsRegister(false)} className="text-primary font-bold hover:underline transition-all">Masuk di sini</button>
+                  </p>
+                </div>
+              </>
+            )}
+            </div>
           </div>
+          
         </div>
       </div>
 

@@ -93,7 +93,9 @@ export default function StokPage() {
       try {
         const set = await fetchPengaturan();
         if (set?.app_mode) setAppMode(set.app_mode);
-      } catch (err) {}
+      } catch (err) {
+        console.error("Failed to load settings", err);
+      }
     }
     loadCabang();
     loadSettings();
@@ -119,9 +121,9 @@ export default function StokPage() {
     if (filterStok === "habis") {
       matchStok = p.stok === 0;
     } else if (filterStok === "menipis") {
-      matchStok = p.stok > 0 && p.stok < 10;
+      matchStok = p.stok > 0 && p.stok <= 10;
     } else if (filterStok === "tersedia") {
-      matchStok = p.stok === null || p.stok >= 10;
+      matchStok = p.stok === null || p.stok > 10;
     }
     
     return matchSearch && matchStok;
@@ -167,7 +169,7 @@ export default function StokPage() {
         await api.post("/products", payload);
         setFormMsg({ type: "success", msg: "Produk berhasil ditambahkan!" });
       }
-      setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", aturan_harga: [], cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
+      setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", tipe_produk: "retail", sku_id: "", image_url: "", aturan_harga: [], cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
       setEditingId(null);
       await loadProducts();
     } catch (err) {
@@ -184,6 +186,9 @@ export default function StokPage() {
       stok: product.stok !== null ? product.stok : "",
       satuan: product.satuan || "pcs",
       modal: product.modal || "",
+      tipe_produk: product.tipe_produk || "retail",
+      sku_id: product.sku_id || "",
+      image_url: product.image_url || "",
       aturan_harga: product.aturan_harga || [],
       cabang_id: product.cabang_id || ""
     });
@@ -193,7 +198,7 @@ export default function StokPage() {
 
   const handleCancelEdit = () => {
     setEditingId(null);
-    setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", aturan_harga: [], cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
+    setForm({ nama_barang: "", harga: "", stok: "", satuan: "pcs", modal: "", tipe_produk: "retail", sku_id: "", image_url: "", aturan_harga: [], cabang_id: isAdmin ? "" : (kasir?.cabang_id || "") });
     setShowForm(false);
     setFormMsg(null);
   };
@@ -258,7 +263,7 @@ export default function StokPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter mb-lg">
         {[
           { label: "Total Produk",    value: products.length, icon: "inventory_2", color: "text-primary" },
-          { label: "Stok Tersedia",   value: products.filter(p => p.stok === null || p.stok >= 10).length, icon: "check_circle", color: "text-secondary" },
+          { label: "Stok Tersedia",   value: products.filter(p => p.stok === null || p.stok > 10).length, icon: "check_circle", color: "text-secondary" },
           { label: "Stok Menipis",    value: products.filter(p => p.stok != null && p.stok > 0 && p.stok <= 10).length, icon: "warning", color: "text-tertiary" },
           { label: "Stok Habis",      value: products.filter(p => p.stok === 0).length, icon: "cancel", color: "text-error" },
         ].map((s, i) => (

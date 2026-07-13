@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import api from '../lib/axios';
 import LoadingDots from '../components/LoadingDots';
+import { loadSnapScript } from '../services/midtransService';
 
 export default function PublicInvoicePage() {
   const { order_number } = useParams();
@@ -28,13 +29,20 @@ export default function PublicInvoicePage() {
     setPaying(true);
     try {
       const response = await api.post('/midtrans/public-token', { order_id: invoice.order_number });
-      
-      if (!window.snap) {
-        alert('Midtrans script belum dimuat. Coba refresh halaman.');
+
+      // Pastikan script Snap dimuat dulu (halaman publik tidak memuatnya otomatis)
+      let snap = window.snap;
+      try {
+        snap = await loadSnapScript();
+      } catch {
+        snap = window.snap;
+      }
+      if (!snap) {
+        alert('Midtrans gagal dimuat. Coba refresh halaman.');
         return;
       }
 
-      window.snap.pay(response.data.token, {
+      snap.pay(response.data.token, {
         onSuccess: function (result) {
           alert('Pembayaran berhasil!');
           window.location.reload();

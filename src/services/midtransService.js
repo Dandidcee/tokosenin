@@ -167,5 +167,5 @@ export function getMidtransClientKey() {
 }
 
 export function isProductionMode() {
-  return import.meta.env.MIDTRANS_IS_PRODUCTION === "true";
+  return import.meta.env.VITE_MIDTRANS_IS_PRODUCTION === "true";
 }
